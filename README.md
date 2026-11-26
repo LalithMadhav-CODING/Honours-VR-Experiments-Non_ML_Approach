@@ -9,16 +9,18 @@ Goal: read live headset position, rotation and forward direction and see them **
 ### What is in this repo
 
 - `Assets/Scripts/HeadPoseTracker.cs` — your original implementation: logs `HEAD POSE | ...` once per second and draws a green forward ray in the Scene view.
-- `Assets/Scripts/HeadPoseHud.cs` — a **head-locked** info panel: a large dark square with light text, fixed in your view at ~1.8 m. Shows POS (x,y,z), YPR (pitch/yaw/roll), FWD (x,y,z) and QUAT (x,y,z,w) at 10 Hz.
+- `Assets/Scripts/HeadPoseHud.cs` — a **head-locked** info panel: a large dark square with light text, fixed in your view at ~2 m. Shows POS (x,y,z), YPR (pitch/yaw/roll), FWD (x,y,z) and QUAT (x,y,z,w) at 10 Hz.
 - `Assets/Scripts/HeadPoseBootstrap.cs` — on Play, finds the XR camera, adds `HeadPoseTracker` if missing, and points the HUD at the camera. No manual script attachment needed.
-- `Assets/Editor/HeadPoseTestSceneBuilder.cs` — Editor menu that builds the test scene.
+- `Assets/Scenes/HeadPoseTest.unity` — the generated test scene, ready to open.
+- `Assets/Materials/*.mat` — pastel materials used by that scene (URP shaders).
+- `Assets/Editor/HeadPoseTestSceneBuilder.cs` — Editor menu that regenerates the scene and materials if needed.
 
-### Build the test scene
+### Open the test scene
 
-1. In Unity 6, open/create a project and install: **XR Plug-in Management**, **OpenXR Plugin**, **XR Interaction Toolkit** (Meta OpenXR optional).
+1. In Unity 6, open/create a project and install: **XR Plug-in Management**, **OpenXR Plugin**, **XR Interaction Toolkit** (Meta OpenXR optional). A **Universal 3D (URP)** project is recommended: the committed materials use URP shaders. If your project uses the Built-in Render Pipeline, run the builder menu below once so the materials are recreated with the Standard shader.
 2. Project Settings → XR Plug-in Management → **PC, Mac and Linux Standalone** → enable **OpenXR**. Add the **Oculus Touch Controller Profile** under OpenXR → Windows.
 3. In the Meta Quest Link desktop app: Settings → General → OpenXR Runtime → **Set Meta Quest Link as active**.
-4. In Unity, choose **Tools → Head Pose Tracking → Create Milestone 1 Test Scene**. This creates `Assets/Scenes/HeadPoseTest.unity` with:
+4. Open `Assets/Scenes/HeadPoseTest.unity`. It contains:
    - a soft sage floor, flat pastel ambient light and a directional light with soft shadows;
    - a **FIXED BOX** (stationary blue cube at 3 m) — your world reference;
    - stationary targets **LEFT, RIGHT, BACK, UP, DOWN** with labels;
