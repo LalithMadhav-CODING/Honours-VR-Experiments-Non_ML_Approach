@@ -1,4 +1,6 @@
 #if UNITY_EDITOR
+using System.Collections.Generic;
+using System.Linq;
 using UnityEditor;
 using UnityEditor.SceneManagement;
 using Unity.XR.CoreUtils;
@@ -9,8 +11,8 @@ using UnityEngine.SpatialTracking;
 
 /// <summary>
 /// One-click scene builder for Milestone 1. Creates a calm, readable VR test
-/// room with a fixed reference box, six direction targets, a tasks board and
-/// a bootstrap object. XR Origin is added manually after running this menu.
+/// room with an XR Origin, a fixed reference box, five direction targets, a
+/// tasks board, the head-locked HUD and a bootstrap object.
 /// </summary>
 public static class HeadPoseTestSceneBuilder
 {
@@ -18,9 +20,18 @@ public static class HeadPoseTestSceneBuilder
     private const string MaterialFolder = "Assets/Materials";
     private const string ScenePath = SceneFolder + "/HeadPoseTest.unity";
 
+    // Assumed standing eye height; labels and the board are angled toward it.
+    private static readonly Vector3 Viewer = new Vector3(0f, 1.6f, 0f);
+    private static readonly Color BoardTextColour = new Color(0.92f, 0.96f, 0.98f);
+    private static readonly Color LabelColour = new Color(0.13f, 0.18f, 0.22f);
+
     [MenuItem("Tools/Head Pose Tracking/Create Milestone 1 Test Scene")]
     public static void CreateScene()
     {
+        if (!Application.isBatchMode &&
+            !EditorSceneManager.SaveCurrentModifiedScenesIfUserWantsTo())
+            return;
+
         EnsureFolder("Assets", "Scenes");
         EnsureFolder("Assets", "Materials");
 
@@ -39,10 +50,20 @@ public static class HeadPoseTestSceneBuilder
 
         GameObject bootstrap = new GameObject("Head Pose Bootstrap");
         bootstrap.AddComponent<HeadPoseBootstrap>();
+        new GameObject("Head Pose HUD").AddComponent<HeadPoseHud>();
 
         EditorSceneManager.SaveScene(scene, ScenePath);
+        AddToBuildSettings();
         AssetDatabase.SaveAssets();
-        Debug.Log("[HeadPose] Created " + ScenePath + ". Add XR Origin (VR), then press Play.");
+        Debug.Log("[HeadPose] Created " + ScenePath + ". Press Play with Quest Link running.");
+    }
+
+    /// <summary>Makes the test scene the first scene of any build, once.</summary>
+    private static void AddToBuildSettings()
+    {
+        var scenes = new List<EditorBuildSettingsScene> { new EditorBuildSettingsScene(ScenePath, true) };
+        scenes.AddRange(EditorBuildSettings.scenes.Where(s => s.path != ScenePath));
+        EditorBuildSettings.scenes = scenes.ToArray();
     }
 
     private static void CreateLight()
@@ -68,29 +89,40 @@ public static class HeadPoseTestSceneBuilder
 
     private static void CreateFixedBox()
     {
+        // Centred near eye height so the head-locked panel does not cover it.
         GameObject box = GameObject.CreatePrimitive(PrimitiveType.Cube);
         box.name = "FIXED BOX";
-        box.transform.position = new Vector3(0f, 0.6f, 3f);
-        box.transform.localScale = new Vector3(1.2f, 1.2f, 1.2f);
+        box.transform.position = new Vector3(0f, 1.45f, 3f);
+        box.transform.localScale = new Vector3(0.8f, 0.8f, 0.8f);
         box.GetComponent<Renderer>().sharedMaterial =
             GetMaterial("FixedBox_SoftBlue", new Color(0.50f, 0.65f, 0.78f));
         box.isStatic = true;
 
-        CreateLabel("FIXED BOX", new Vector3(0f, 1.45f, 3f), "FIXED BOX");
+        GameObject stand = GameObject.CreatePrimitive(PrimitiveType.Cube);
+        stand.name = "FIXED BOX Stand";
+        stand.transform.position = new Vector3(0f, 0.525f, 3f);
+        stand.transform.localScale = new Vector3(0.25f, 1.05f, 0.25f);
+        stand.GetComponent<Renderer>().sharedMaterial =
+            GetMaterial("Board_Dark", new Color(0.12f, 0.16f, 0.20f));
+        stand.isStatic = true;
+
+        CreateLabel("FIXED BOX", new Vector3(0f, 2.1f, 3f), "FIXED BOX");
     }
 
     private static void CreateTargets()
     {
-        CreateTarget("LEFT", PrimitiveType.Cube, new Vector3(-3f, 0.5f, 3f),
-            new Vector3(0.9f, 0.9f, 0.9f), "Target_Rose", new Color(0.78f, 0.61f, 0.63f));
-        CreateTarget("RIGHT", PrimitiveType.Cube, new Vector3(3f, 0.5f, 3f),
-            new Vector3(0.9f, 0.9f, 0.9f), "Target_Sage", new Color(0.66f, 0.78f, 0.61f));
-        CreateTarget("BACK", PrimitiveType.Cube, new Vector3(0f, 0.5f, -3f),
-            new Vector3(0.9f, 0.9f, 0.9f), "Target_Sand", new Color(0.85f, 0.77f, 0.55f));
-        CreateTarget("UP", PrimitiveType.Sphere, new Vector3(0f, 2.6f, 4f),
-            new Vector3(0.8f, 0.8f, 0.8f), "Target_Lavender", new Color(0.70f, 0.65f, 0.79f));
-        CreateTarget("DOWN", PrimitiveType.Sphere, new Vector3(0f, 0.35f, 4f),
-            new Vector3(0.8f, 0.8f, 0.8f), "Target_Teal", new Color(0.56f, 0.72f, 0.70f));
+        // LEFT/RIGHT/BACK are 90/90/180 degrees from forward at eye height;
+        // UP/DOWN are about 45 degrees above and below it.
+        CreateTarget("LEFT", PrimitiveType.Cube, new Vector3(-3f, 1.4f, 0f),
+            new Vector3(0.7f, 0.7f, 0.7f), "Target_Rose", new Color(0.78f, 0.61f, 0.63f));
+        CreateTarget("RIGHT", PrimitiveType.Cube, new Vector3(3f, 1.4f, 0f),
+            new Vector3(0.7f, 0.7f, 0.7f), "Target_Sage", new Color(0.66f, 0.78f, 0.61f));
+        CreateTarget("BACK", PrimitiveType.Cube, new Vector3(0f, 1.4f, -3f),
+            new Vector3(0.7f, 0.7f, 0.7f), "Target_Sand", new Color(0.85f, 0.77f, 0.55f));
+        CreateTarget("UP", PrimitiveType.Sphere, new Vector3(0f, 3.6f, 2f),
+            new Vector3(0.5f, 0.5f, 0.5f), "Target_Lavender", new Color(0.70f, 0.65f, 0.79f));
+        CreateTarget("DOWN", PrimitiveType.Sphere, new Vector3(0f, 0.15f, 1.5f),
+            new Vector3(0.3f, 0.3f, 0.3f), "Target_Teal", new Color(0.56f, 0.72f, 0.70f));
     }
 
     private static void CreateTarget(string label, PrimitiveType type, Vector3 position,
@@ -113,6 +145,9 @@ public static class HeadPoseTestSceneBuilder
         GameObject offsetGo = new GameObject("Camera Offset");
         offsetGo.transform.SetParent(originGo.transform, false);
         origin.CameraFloorOffsetObject = offsetGo;
+        // Floor origin: POS y is the real headset height and the virtual floor
+        // matches the real one. XR Origin falls back if it is unsupported.
+        origin.RequestedTrackingOriginMode = XROrigin.TrackingOriginMode.Floor;
 
         GameObject cameraGo = new GameObject("Main Camera");
         cameraGo.tag = "MainCamera";
@@ -135,27 +170,21 @@ public static class HeadPoseTestSceneBuilder
     private static void CreateTasksBoard()
     {
         GameObject board = new GameObject("Test Tasks Board");
-        board.transform.position = new Vector3(-2.4f, 1.7f, 3.2f);
-        board.transform.rotation = Quaternion.LookRotation(
-            new Vector3(0f, 1.6f, 0f) - board.transform.position);
+        board.transform.position = new Vector3(-1.9f, 1.65f, 2.4f);
+        // +Z away from the viewer: the readable side of Quad and TextMesh.
+        board.transform.rotation = Quaternion.LookRotation(board.transform.position - Viewer);
 
         GameObject bg = GameObject.CreatePrimitive(PrimitiveType.Quad);
         bg.name = "Board Background";
         bg.transform.SetParent(board.transform, false);
-        bg.transform.localScale = new Vector3(1.5f, 1.05f, 1f);
+        bg.transform.localScale = new Vector3(1.5f, 1.15f, 1f);
         bg.GetComponent<Renderer>().sharedMaterial =
             GetMaterial("Board_Dark", new Color(0.12f, 0.16f, 0.20f));
 
         GameObject textGo = new GameObject("Tasks");
         textGo.transform.SetParent(board.transform, false);
-        textGo.transform.localPosition = new Vector3(-0.67f, 0.45f, 0.01f);
-        TextMesh text = textGo.AddComponent<TextMesh>();
-        text.font = LoadFont();
-        text.fontSize = 64;
-        text.characterSize = 0.03f;
-        text.anchor = TextAnchor.UpperLeft;
-        text.color = new Color(0.92f, 0.96f, 0.98f);
-        text.text =
+        textGo.transform.localPosition = new Vector3(-0.66f, 0.50f, -0.01f);
+        AddText(textGo, 0.015f, TextAnchor.UpperLeft, BoardTextColour,
             "TEST TASKS\n" +
             "1 Look at FIXED BOX\n" +
             "2 Turn left -> LEFT\n" +
@@ -163,22 +192,30 @@ public static class HeadPoseTestSceneBuilder
             "4 Look up -> UP\n" +
             "5 Look down -> DOWN\n" +
             "6 Tilt head (roll)\n" +
-            "7 Step closer / away";
+            "7 Step closer / away");
     }
 
     private static void CreateLabel(string name, Vector3 position, string text)
     {
         GameObject label = new GameObject(name + " Label");
         label.transform.position = position;
-        label.transform.rotation = Quaternion.LookRotation(
-            new Vector3(-position.x, 0f, -position.z));
-        TextMesh mesh = label.AddComponent<TextMesh>();
-        mesh.font = LoadFont();
+        label.transform.rotation = Quaternion.LookRotation(position - Viewer);
+        AddText(label, 0.035f, TextAnchor.MiddleCenter, LabelColour, text);
+    }
+
+    private static void AddText(GameObject go, float characterSize, TextAnchor anchor,
+        Color colour, string text)
+    {
+        TextMesh mesh = go.AddComponent<TextMesh>();
+        mesh.font = HeadPoseText.LoadFont();
         mesh.fontSize = 64;
-        mesh.characterSize = 0.04f;
-        mesh.anchor = TextAnchor.MiddleCenter;
-        mesh.color = new Color(0.13f, 0.18f, 0.22f);
+        mesh.characterSize = characterSize;
+        mesh.anchor = anchor;
         mesh.text = text;
+
+        HeadPoseText style = go.AddComponent<HeadPoseText>();
+        style.colour = colour;
+        style.Apply();
     }
 
     private static Material GetMaterial(string name, Color colour)
@@ -195,20 +232,6 @@ public static class HeadPoseTestSceneBuilder
             AssetDatabase.CreateAsset(material, path);
         }
         return material;
-    }
-
-    private static Font LoadFont()
-    {
-        Font font = null;
-        try { font = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf"); }
-        catch { /* fallback below */ }
-        if (font == null)
-        {
-            try { font = Resources.GetBuiltinResource<Font>("Arial.ttf"); }
-            catch { /* built-in font unavailable */ }
-        }
-        if (font == null) font = Font.CreateDynamicFontFromOSFont("Arial", 64);
-        return font;
     }
 
     private static void EnsureFolder(string parent, string child)

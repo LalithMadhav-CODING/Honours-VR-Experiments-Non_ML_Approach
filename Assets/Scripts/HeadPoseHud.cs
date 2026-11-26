@@ -1,10 +1,12 @@
+using System.Globalization;
 using System.Text;
 using UnityEngine;
 
 /// <summary>
 /// Head-locked info panel: a large, high-contrast readout that stays in view
-/// no matter where the player looks. Attach to a scene root; it parents itself
-/// to the XR camera at runtime.
+/// no matter where the player looks. It sits just below the line of sight so
+/// the reference objects remain visible. It parents itself to the XR camera at
+/// runtime.
 /// </summary>
 [DisallowMultipleComponent]
 public class HeadPoseHud : MonoBehaviour
@@ -12,8 +14,12 @@ public class HeadPoseHud : MonoBehaviour
     [Header("Head-locked panel")]
     [Tooltip("Metres in front of the headset camera.")]
     public float distance = 2.0f;
-    public float panelWidth = 1.8f;
-    public float panelHeight = 1.0f;
+    [Tooltip("Metres above (+) or below (-) the line of sight.")]
+    public float verticalOffset = -0.62f;
+    public float panelWidth = 1.6f;
+    public float panelHeight = 0.75f;
+    [Tooltip("Blank border around the text, in metres.")]
+    public float margin = 0.06f;
     [Tooltip("Seconds between text refreshes.")]
     public float updateInterval = 0.1f;
 
@@ -21,66 +27,97 @@ public class HeadPoseHud : MonoBehaviour
     public Color background = new Color(0.10f, 0.14f, 0.18f, 1f);
     public Color foreground = new Color(0.92f, 0.96f, 0.98f, 1f);
 
+    // Widest values each line can show; used to size the text to the panel.
+    private const string WidestText =
+        "HEAD POSE  (live)\n" +
+        "POS   x -00.00   y -00.00   z -00.00\n" +
+        "PITCH -180.0   YAW -180.0   ROLL -180.0\n" +
+        "FWD   x -0.00   y -0.00   z -0.00\n" +
+        "QUAT  -0.000   -0.000   -0.000   -0.000";
+
+    private const int FontSize = 96;
+
     private Transform head;
     private TextMesh readout;
+    private Material backgroundMaterial;
     private float nextUpdate;
     private readonly StringBuilder sb = new StringBuilder(256);
 
+    /// <summary>Attaches the panel to the head. Safe to call more than once.</summary>
     public void Initialise(Transform headTransform)
     {
         head = headTransform;
         transform.SetParent(head, false);
-        // Camera forward is local -Z, so the panel must sit at negative Z.
-        transform.localPosition = new Vector3(0f, 0f, -distance);
-        transform.localRotation = Quaternion.identity;
+        // Unity cameras look along local +Z. The panel's own +Z points away
+        // from the eye, which is the side TextMesh and Quad are readable from.
+        Vector3 offset = new Vector3(0f, verticalOffset, distance);
+        transform.localPosition = offset;
+        transform.localRotation = Quaternion.LookRotation(offset);
         transform.localScale = Vector3.one;
-        BuildPanel();
+        if (readout == null) BuildPanel();
         Refresh();
-    }
-
-    private void Start()
-    {
-        if (readout != null || head != null) return;
-
-        Transform target = Camera.main != null ? Camera.main.transform : transform.parent;
-        if (target == null) return; // HeadPoseBootstrap will initialise us.
-
-        Initialise(target);
     }
 
     private void BuildPanel()
     {
         GameObject bg = GameObject.CreatePrimitive(PrimitiveType.Quad);
         bg.name = "Info Background";
+        Destroy(bg.GetComponent<Collider>());
         bg.transform.SetParent(transform, false);
-        bg.transform.localPosition = Vector3.zero;
         bg.transform.localScale = new Vector3(panelWidth, panelHeight, 1f);
-        bg.GetComponent<Renderer>().sharedMaterial = MakeUnlitMaterial(background);
+        backgroundMaterial = HeadPoseText.CreateMaterial(background, true, 4000);
+        bg.GetComponent<Renderer>().sharedMaterial = backgroundMaterial;
 
         GameObject textGo = new GameObject("Live Values");
         textGo.transform.SetParent(transform, false);
-        // Closer to the camera than the background (+Z is toward the camera here).
+        // Slightly toward the eye (-Z) so it is in front of the background.
         textGo.transform.localPosition = new Vector3(
-            -panelWidth * 0.5f + 0.07f,
-            panelHeight * 0.5f - 0.07f,
-            0.01f);
+            -panelWidth * 0.5f + margin,
+            panelHeight * 0.5f - margin,
+            -0.005f);
 
         readout = textGo.AddComponent<TextMesh>();
-        readout.font = LoadFont();
-        readout.fontSize = 96;
-        readout.characterSize = 0.055f;
+        readout.font = HeadPoseText.LoadFont();
+        readout.fontSize = FontSize;
         readout.anchor = TextAnchor.UpperLeft;
         readout.alignment = TextAlignment.Left;
-        readout.color = foreground;
         readout.richText = false;
+
+        HeadPoseText style = textGo.AddComponent<HeadPoseText>();
+        style.colour = foreground;
+        style.drawOnTop = true;
+        style.Apply();
+
+        FitText();
     }
 
-    private void Update()
+    /// <summary>Picks the largest character size that keeps all text on the panel.</summary>
+    private void FitText()
+    {
+        const float probeSize = 0.01f;
+        readout.characterSize = probeSize;
+        readout.text = WidestText;
+
+        Vector3 size = readout.GetComponent<MeshRenderer>().localBounds.size;
+        if (size.x <= 0f || size.y <= 0f) return;
+
+        readout.characterSize = probeSize * Mathf.Min(
+            (panelWidth - 2f * margin) / size.x,
+            (panelHeight - 2f * margin) / size.y);
+    }
+
+    // LateUpdate: the Tracked Pose Driver has already applied this frame's pose.
+    private void LateUpdate()
     {
         if (readout == null || head == null) return;
         if (Time.unscaledTime < nextUpdate) return;
         nextUpdate = Time.unscaledTime + updateInterval;
         Refresh();
+    }
+
+    private void OnDestroy()
+    {
+        if (backgroundMaterial != null) Destroy(backgroundMaterial);
     }
 
     private void Refresh()
@@ -89,46 +126,21 @@ public class HeadPoseHud : MonoBehaviour
         Quaternion q = head.rotation;
         Vector3 e = q.eulerAngles;
         Vector3 f = head.forward;
+        CultureInfo c = CultureInfo.InvariantCulture; // always "1.60", never "1,60"
 
         sb.Clear();
         sb.Append("HEAD POSE  (live)\n");
-        sb.Append("POS  ").Append(Format(p)).Append('\n');
-        sb.Append("YPR  ").Append(Format(e)).Append('\n');
-        sb.Append("FWD  ").Append(Format(f)).Append('\n');
-        sb.Append("QUAT ").Append(Format(new Vector4(q.x, q.y, q.z, q.w)));
+        sb.AppendFormat(c, "POS   x {0:F2}   y {1:F2}   z {2:F2}\n", p.x, p.y, p.z);
+        // Signed angles (-180..180) so small movements do not jump to 359.
+        sb.AppendFormat(c, "PITCH {0:F1}   YAW {1:F1}   ROLL {2:F1}\n",
+            Signed(e.x), Signed(e.y), Signed(e.z));
+        sb.AppendFormat(c, "FWD   x {0:F2}   y {1:F2}   z {2:F2}\n", f.x, f.y, f.z);
+        sb.AppendFormat(c, "QUAT  {0:F3}   {1:F3}   {2:F3}   {3:F3}", q.x, q.y, q.z, q.w);
         readout.text = sb.ToString();
     }
 
-    private static string Format(Vector3 v)
+    private static float Signed(float degrees)
     {
-        return $"({v.x:F2}, {v.y:F2}, {v.z:F2})";
-    }
-
-    private static string Format(Vector4 v)
-    {
-        return $"({v.x:F2}, {v.y:F2}, {v.z:F2}, {v.w:F2})";
-    }
-
-    private static Material MakeUnlitMaterial(Color colour)
-    {
-        Shader shader = Shader.Find("Universal Render Pipeline/Unlit") ?? Shader.Find("Unlit/Color");
-        Material material = new Material(shader);
-        if (material.HasProperty("_BaseColor")) material.SetColor("_BaseColor", colour);
-        material.color = colour;
-        return material;
-    }
-
-    private static Font LoadFont()
-    {
-        Font font = null;
-        try { font = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf"); }
-        catch { /* handled by the fallback below */ }
-        if (font == null)
-        {
-            try { font = Resources.GetBuiltinResource<Font>("Arial.ttf"); }
-            catch { /* built-in font unavailable */ }
-        }
-        if (font == null) font = Font.CreateDynamicFontFromOSFont("Arial", 64);
-        return font;
+        return Mathf.DeltaAngle(0f, degrees);
     }
 }

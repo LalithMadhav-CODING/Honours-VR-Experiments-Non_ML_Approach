@@ -20,7 +20,9 @@ public class HeadPoseBootstrap : MonoBehaviour
             cam.gameObject.AddComponent<HeadPoseTracker>();
 
         HeadPoseHud hud = FindAnyObjectByType<HeadPoseHud>();
-        if (hud == null) hud = gameObject.AddComponent<HeadPoseHud>();
+        // The HUD re-parents its own GameObject to the camera, so never put
+        // it on this one.
+        if (hud == null) hud = new GameObject("Head Pose HUD").AddComponent<HeadPoseHud>();
         hud.Initialise(cam.transform);
     }
 }

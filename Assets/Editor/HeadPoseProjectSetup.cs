@@ -7,7 +7,6 @@ using UnityEngine;
 using UnityEngine.XR.Management;
 using UnityEngine.XR.OpenXR;
 using UnityEngine.XR.OpenXR.Features.Interactions;
-using UnityEngine.XR.OpenXR.Features.MetaQuestSupport;
 
 /// <summary>
 /// Configures OpenXR for Windows standalone once, so the committed project
@@ -30,6 +29,9 @@ public static class HeadPoseProjectSetup
             perTarget = ScriptableObject.CreateInstance<XRGeneralSettingsPerBuildTarget>();
             AssetDatabase.CreateAsset(perTarget, SettingsPath);
         }
+
+        // Register the asset so XR Plug-in Management actually uses it.
+        EditorBuildSettings.AddConfigObject(XRGeneralSettings.settingsKey, perTarget, true);
 
         BuildTargetGroup group = BuildTargetGroup.Standalone;
         if (!perTarget.HasSettingsForBuildTarget(group))
@@ -54,12 +56,13 @@ public static class HeadPoseProjectSetup
 
             OculusTouchControllerProfile profile = settings.GetFeature<OculusTouchControllerProfile>();
             if (profile != null) profile.enabled = true;
-
-            MetaQuestFeature meta = settings.GetFeature<MetaQuestFeature>();
-            if (meta != null) meta.enabled = true;
+            if (profile != null) EditorUtility.SetDirty(profile);
 
             EditorUtility.SetDirty(settings);
         }
+
+        // Keep Play mode running while the Link app or another window has focus.
+        PlayerSettings.runInBackground = true;
 
         EditorUtility.SetDirty(perTarget);
         EditorUtility.SetDirty(manager);
