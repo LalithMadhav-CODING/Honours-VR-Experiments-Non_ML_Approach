@@ -1,9 +1,11 @@
 #if UNITY_EDITOR
 using UnityEditor;
 using UnityEditor.SceneManagement;
+using Unity.XR.CoreUtils;
 using UnityEngine;
 using UnityEngine.Rendering;
 using UnityEngine.SceneManagement;
+using UnityEngine.SpatialTracking;
 
 /// <summary>
 /// One-click scene builder for Milestone 1. Creates a calm, readable VR test
@@ -33,6 +35,7 @@ public static class HeadPoseTestSceneBuilder
         CreateFixedBox();
         CreateTargets();
         CreateTasksBoard();
+        CreateXROrigin();
 
         GameObject bootstrap = new GameObject("Head Pose Bootstrap");
         bootstrap.AddComponent<HeadPoseBootstrap>();
@@ -100,6 +103,33 @@ public static class HeadPoseTestSceneBuilder
         target.GetComponent<Renderer>().sharedMaterial = GetMaterial(materialName, colour);
         target.isStatic = true;
         CreateLabel(label, position + Vector3.up * (scale.y * 0.5f + 0.25f), label);
+    }
+
+    private static void CreateXROrigin()
+    {
+        GameObject originGo = new GameObject("XR Origin");
+        XROrigin origin = originGo.AddComponent<XROrigin>();
+
+        GameObject offsetGo = new GameObject("Camera Offset");
+        offsetGo.transform.SetParent(originGo.transform, false);
+        origin.CameraFloorOffsetObject = offsetGo;
+
+        GameObject cameraGo = new GameObject("Main Camera");
+        cameraGo.tag = "MainCamera";
+        cameraGo.transform.SetParent(offsetGo.transform, false);
+
+        Camera camera = cameraGo.AddComponent<Camera>();
+        camera.clearFlags = CameraClearFlags.SolidColor;
+        camera.backgroundColor = new Color(0.85f, 0.89f, 0.91f);
+        camera.nearClipPlane = 0.1f;
+        cameraGo.AddComponent<AudioListener>();
+
+        TrackedPoseDriver driver = cameraGo.AddComponent<TrackedPoseDriver>();
+        driver.SetPoseSource(TrackedPoseDriver.DeviceType.GenericXRDevice, TrackedPoseDriver.TrackedPose.Center);
+        driver.trackingType = TrackedPoseDriver.TrackingType.RotationAndPosition;
+        driver.updateType = TrackedPoseDriver.UpdateType.UpdateAndBeforeRender;
+
+        origin.Camera = camera;
     }
 
     private static void CreateTasksBoard()

@@ -8,26 +8,25 @@ Goal: read live headset position, rotation and forward direction and see them **
 
 ### What is in this repo
 
+This is a complete Unity 6 project — clone/open the repo folder in Unity Hub, no manual package or XR setup needed.
+
+- `Assets/Scenes/HeadPoseTest.unity` — the test scene, with **XR Origin → Camera Offset → Main Camera** already present and tracked by a Tracked Pose Driver.
+- `Assets/XR/` — OpenXR enabled for Windows standalone, with the Oculus Touch Controller Profile.
 - `Assets/Scripts/HeadPoseTracker.cs` — your original implementation: logs `HEAD POSE | ...` once per second and draws a green forward ray in the Scene view.
 - `Assets/Scripts/HeadPoseHud.cs` — a **head-locked** info panel: a large dark square with light text, fixed in your view at ~2 m. Shows POS (x,y,z), YPR (pitch/yaw/roll), FWD (x,y,z) and QUAT (x,y,z,w) at 10 Hz.
-- `Assets/Scripts/HeadPoseBootstrap.cs` — on Play, finds the XR camera, adds `HeadPoseTracker` if missing, and points the HUD at the camera. No manual script attachment needed.
-- `Assets/Scenes/HeadPoseTest.unity` — the generated test scene, ready to open.
-- `Assets/Materials/*.mat` — pastel materials used by that scene (URP shaders).
-- `Assets/Editor/HeadPoseTestSceneBuilder.cs` — Editor menu that regenerates the scene and materials if needed.
+- `Assets/Scripts/HeadPoseBootstrap.cs` — on Play, finds the XR camera and points the HUD at it. No script attachment needed.
+- `Assets/Materials/*.mat` — pastel materials (URP shaders).
+- `Assets/Editor/HeadPoseTestSceneBuilder.cs` — regenerates the scene and XR Origin if needed.
+- `Assets/Editor/HeadPoseProjectSetup.cs` — re-applies the OpenXR configuration if needed.
+- `Packages/manifest.json` + `packages-lock.json` — XR Plug-in Management, OpenXR, XR Interaction Toolkit, Meta OpenXR.
 
-### Open the test scene
+### Run it
 
-1. In Unity 6, open/create a project and install: **XR Plug-in Management**, **OpenXR Plugin**, **XR Interaction Toolkit** (Meta OpenXR optional). A **Universal 3D (URP)** project is recommended: the committed materials use URP shaders. If your project uses the Built-in Render Pipeline, run the builder menu below once so the materials are recreated with the Standard shader.
-2. Project Settings → XR Plug-in Management → **PC, Mac and Linux Standalone** → enable **OpenXR**. Add the **Oculus Touch Controller Profile** under OpenXR → Windows.
-3. In the Meta Quest Link desktop app: Settings → General → OpenXR Runtime → **Set Meta Quest Link as active**.
-4. Open `Assets/Scenes/HeadPoseTest.unity`. It contains:
-   - a soft sage floor, flat pastel ambient light and a directional light with soft shadows;
-   - a **FIXED BOX** (stationary blue cube at 3 m) — your world reference;
-   - stationary targets **LEFT, RIGHT, BACK, UP, DOWN** with labels;
-   - a **Test Tasks Board** with the checklist below;
-   - a **Head Pose Bootstrap** object.
-5. In the scene: **GameObject → XR → XR Origin (VR)**. Remove/disable any other `Main Camera`; the XR camera must be tagged `MainCamera`. The bootstrap discovers it automatically.
-6. Connect the Quest 2 by USB, launch Quest Link, open `HeadPoseTest`, press Play, put on the headset.
+1. Open this repo folder as a project in Unity 6 Hub (first import may take a few minutes).
+2. Open `Assets/Scenes/HeadPoseTest.unity`. The Game view will now render through the XR camera.
+3. In the Meta Quest Link desktop app: Settings → General → OpenXR Runtime → **Set Meta Quest Link as active**. This is the one thing that must be set on the PC and cannot be stored in the project.
+4. Connect the Quest 2 by USB 3, accept the data-access prompt, launch Quest Link, then press **Play** in Unity and put on the headset.
+5. The scene contains a soft sage floor, a stationary **FIXED BOX**, targets **LEFT, RIGHT, BACK, UP, DOWN**, a Test Tasks Board and the head-locked info panel.
 
 ### Things to do to test
 
