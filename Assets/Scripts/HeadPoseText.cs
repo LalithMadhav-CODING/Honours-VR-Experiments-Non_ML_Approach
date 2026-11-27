@@ -1,4 +1,5 @@
 using UnityEngine;
+using UnityEngine.Rendering;
 
 /// <summary>
 /// Renders a TextMesh with the HeadPose/Unlit shader. The built-in font
@@ -43,6 +44,11 @@ public class HeadPoseText : MonoBehaviour
         if (material == null) material = CreateMaterial(colour, drawOnTop, 4001);
         if (material == null) return;
         material.SetColor("_Color", colour);
+        // Re-applied on every call: OnEnable runs during AddComponent, before
+        // callers get a chance to set drawOnTop. 4001 draws after the HUD
+        // background (4000); -1 restores the shader's Transparent queue.
+        material.SetFloat("_ZTest", (float)(drawOnTop ? CompareFunction.Always : CompareFunction.LessEqual));
+        material.renderQueue = drawOnTop ? 4001 : -1;
         material.mainTexture = text.font.material.mainTexture;
 
         // Colour comes from the material, so vertex colour stays neutral.
@@ -73,7 +79,7 @@ public class HeadPoseText : MonoBehaviour
         result.SetColor("_Color", colour);
         if (onTop)
         {
-            result.SetFloat("_ZTest", (float)UnityEngine.Rendering.CompareFunction.Always);
+            result.SetFloat("_ZTest", (float)CompareFunction.Always);
             result.renderQueue = overlayQueue;
         }
         return result;

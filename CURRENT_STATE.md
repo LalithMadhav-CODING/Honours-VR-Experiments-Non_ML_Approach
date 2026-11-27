@@ -12,7 +12,7 @@ then add a dated entry to the top of the change log.
 
 | # | Milestone | State |
 | --- | --- | --- |
-| 1 | Head-pose acquisition, head-locked HUD, test room | Code done; compiles clean. **On-headset checklist not yet run.** |
+| 1 | Head-pose acquisition, head-locked HUD, test room | Code reviewed; HUD text bug fixed (2026-11-27). **On-headset checklist not yet run.** |
 | 1b | Per-frame CSV logger (shared schema, `PLAN.md` §4) | Not started |
 | 2 | Head signal `H` | Not started |
 | 3 | Saliency `S`, motion `M` | Not started |
@@ -29,7 +29,8 @@ then add a dated entry to the top of the change log.
   fixed box, five direction targets, tasks board, head-locked HUD.
 
 **Not verified**
-- Behaviour inside the headset over Quest Link (README acceptance checklist).
+- Behaviour inside the headset over Quest Link (README acceptance checklist) —
+  in particular that the HUD numbers are now readable.
 
 **Known issues / to do**
 - `productName` / `companyName` are still the URP template defaults.
@@ -38,6 +39,10 @@ then add a dated entry to the top of the change log.
   Input System `TrackedPoseDriver` before adding controller input.
 - Android / standalone-Quest XR not configured (Link only).
 - Pose is only logged to the Console once per second — no data file yet.
+- For the 1b logger (found in the Milestone 1 review): `HeadPoseTracker` samples in
+  `Update()`, racing the Tracked Pose Driver (can read last frame's pose) — sample in
+  `LateUpdate`/`onBeforeRender`; Console log uses the system locale for decimals — write
+  invariant culture; it uses `Time.time` — use a real-time clock for EEG sync.
 
 **Environment**
 Unity 6000.6.2f1 · URP 17.6 · OpenXR 1.19 · XR Interaction Toolkit 3.7 · Meta OpenXR 2.7 ·
@@ -49,7 +54,16 @@ Input System 1.20 (active input handling: Input System only).
 
 Newest first. One entry per change set; reference the commit when there is one.
 
-### 2026-11-27 — Docs: README, plan and this file
+### 2026-11-27 — Fix HUD text hidden behind its background
+- Milestone 1 code review. Bug: `AddComponent<HeadPoseText>()` runs `OnEnable → Apply()`
+  before `drawOnTop` is set, and `Apply()` only applied it when creating the material.
+  The HUD text got queue 3000 / ZTest LessEqual, so the opaque background
+  (queue 4000 / ZTest Always) drew over it — the panel would show no numbers.
+- Fix in `HeadPoseText.Apply()`: set `_ZTest` and `renderQueue` from `drawOnTop` on every call.
+- Verified headless (editor probe): HUD text queue 4001 / ZTest Always, background 4000 /
+  Always, scene labels unchanged at 3000 / LessEqual. Not yet checked in the headset.
+
+### 2026-11-27 — `74edcac` Docs: README, plan and this file
 - Rewrote the top of `README.md`: repo purpose, link to `PLAN.md` and the ML repo,
   device roles, milestone status table, toolchain. Removed conversational wording.
 - Added `CURRENT_STATE.md` (this file).
