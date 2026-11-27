@@ -1,8 +1,44 @@
-# Honours VR Experiments
+# Honours VR Experiments — Non-ML Approach
+
+Part of the honours project **Intent-aware game control using gaze estimation and EEG motor imagery**:
+gaze estimation identifies *which object* the player is attending to, EEG motor imagery identifies *which action* they intend.
+
+This repository is the **non-ML** gaze side: a software-only, hand-weighted attention estimator that runs on a headset **without eye tracking**. For each object it combines head alignment, object saliency, motion/novelty and behavioural cues:
+
+```
+A_i = w_h·H_i + w_s·S_i + w_m·M_i + w_b·B_i
+```
+
+It estimates the likely attended object; it does not measure eye gaze.
+
+- **Plan, milestones, experiments and the shared logging schema:** [`PLAN.md`](PLAN.md)
+- **Current state and change log:** [`CURRENT_STATE.md`](CURRENT_STATE.md)
+- **ML approach** (learned gaze predictor, same inputs and log format): [Honours-VR-Experiments-ML_Approach](https://github.com/LalithMadhav-CODING/Honours-VR-Experiments-ML_Approach)
+
+| Device | Role |
+| --- | --- |
+| Meta Quest 2 (Quest Link, USB) | Development and deployment — no eye tracking |
+| Meta Quest Pro | Reference eye gaze for **validation only**, never an estimator input |
+
+### Status
+
+| # | Milestone | Status |
+| --- | --- | --- |
+| 1 | Head-pose acquisition, head-locked HUD, test room | Code done — on-headset checklist below to be ticked |
+| 1b | Per-frame CSV logger (shared schema) | Next |
+| 2 | Head signal `H` — attention cone, angular velocity, dwell | — |
+| 3 | Saliency `S` and motion `M` | — |
+| 4 | Behaviour `B`, fusion, smoothing, hysteresis | — |
+| 5 | Validation against Quest Pro gaze | — |
+| 6 | EEG motor-imagery integration | — |
+
+Toolchain: Unity 6000.6.2f1 · URP · OpenXR · XR Interaction Toolkit 3.7 · Meta OpenXR 2.7.
+
+---
 
 ## Module 1 — HeadPoseTracking / Milestone 1
 
-Target: Meta Quest 2 + Quest Link (USB) + Unity 6 (6000.x) + XR Interaction Toolkit + OpenXR.
+Target: Meta Quest 2 + Quest Link (USB) + Unity 6 (6000.6.2f1) + XR Interaction Toolkit + OpenXR.
 
 Goal: read live headset position, rotation and forward direction and see them **inside the headset**, against stationary reference objects.
 
@@ -12,7 +48,7 @@ This is a complete Unity 6 project — clone/open the repo folder in Unity Hub, 
 
 - `Assets/Scenes/HeadPoseTest.unity` — the test scene, with **XR Origin → Camera Offset → Main Camera** already present and tracked by a Tracked Pose Driver.
 - `Assets/XR/` — OpenXR enabled for Windows standalone, with the Oculus Touch Controller Profile.
-- `Assets/Scripts/HeadPoseTracker.cs` — your original implementation: logs `HEAD POSE | ...` once per second and draws a green forward ray in the Scene view.
+- `Assets/Scripts/HeadPoseTracker.cs` — logs `HEAD POSE | ...` once per second and draws a green forward ray in the Scene view.
 - `Assets/Scripts/HeadPoseHud.cs` — a **head-locked** info panel: a large dark rectangle with light text, fixed ~2 m ahead and slightly below your line of sight so it does not hide what you look at. Shows POS (x,y,z in metres), PITCH / YAW / ROLL (degrees, -180 to 180), FWD (x,y,z) and QUAT (x,y,z,w) at 10 Hz. It is built when you press Play, so it is not visible in edit mode.
 - `Assets/Scripts/HeadPoseText.cs` + `Assets/Resources/HeadPoseUnlit.shader` — stereo-capable URP text rendering for the panel, labels and board.
 - `Assets/Scripts/HeadPoseBootstrap.cs` — on Play, finds the XR camera and points the HUD at it. No script attachment needed.
@@ -68,4 +104,4 @@ Keep the XR Origin stationary during tests 2–7: if the origin moves, POS chang
 | Headset not detected | USB 3 cable and Quest Link launched |
 | Green ray not visible | Scene view with Gizmos enabled (it is a debug ray, not drawn in the headset) |
 
-Send a screenshot of XR Plug-in Management settings and the Console output if any check fails.
+If a check still fails, capture the XR Plug-in Management settings and the Console output before debugging further.
