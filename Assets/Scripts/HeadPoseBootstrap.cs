@@ -2,7 +2,8 @@ using UnityEngine;
 
 /// <summary>
 /// Wires the scene together on Play: finds the XR camera, guarantees a
-/// HeadPoseTracker on it, and gives the head-locked HUD its live target.
+/// HeadPoseTracker on it, gives the head-locked HUD its live target, and
+/// adds <see cref="EyeHeightCalibration"/>.
 /// </summary>
 [DisallowMultipleComponent]
 public class HeadPoseBootstrap : MonoBehaviour
@@ -24,5 +25,10 @@ public class HeadPoseBootstrap : MonoBehaviour
         // it on this one.
         if (hud == null) hud = new GameObject("Head Pose HUD").AddComponent<HeadPoseHud>();
         hud.Initialise(cam.transform);
+
+        // Eyes at the scenes' design height (1.6 m), seated or standing.
+        EyeHeightCalibration eye = GetComponent<EyeHeightCalibration>();
+        if (eye == null) eye = gameObject.AddComponent<EyeHeightCalibration>();
+        eye.Initialise(cam.transform);
     }
 }

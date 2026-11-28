@@ -13,14 +13,19 @@ using LegacyTrackedPoseDriver = UnityEngine.SpatialTracking.TrackedPoseDriver;
 /// Keeps the committed test scene and settings up to date without rebuilding
 /// the scene. Runs once automatically after scripts compile, and again from
 /// Tools ▸ Head Pose ▸ Update Test Scene. It:
-///  1. Turns on "instantiate simulator automatically" (editor only) in
-///     Project Settings ▸ XR Plug-in Management ▸ XR Interaction Toolkit.
+///  1. Keeps the XR Interaction Simulator opt-in: it must NOT auto-spawn while
+///     a headset is connected, because the simulator removes the real OpenXR
+///     HMD and leaves the camera stuck on a static simulated pose. Enable
+///     Project Settings ▸ XR Plug-in Management ▸ XR Interaction Toolkit ▸
+///     "Automatically Instantiate Simulator Prefab" only for no-headset testing.
 ///  2. Replaces the camera's legacy SpatialTracking TrackedPoseDriver with the
 ///     Input System TrackedPoseDriver. The simulator creates Input System
 ///     devices, which the legacy driver cannot see; the new driver reads both
 ///     the simulated HMD and a real headset over OpenXR.
 ///  3. Adds a "Session Logger" object (Milestone 1b); it records only when L is pressed.
 ///  4. Enables Meta Quest Display Utilities (Windows) so the logger can request a refresh rate.
+///  5. Milestone 2: makes the room's six objects AttentionTargets and adds the
+///     "Head Signal" rig (HeadSignal, debug view, instructed-target task).
 /// </summary>
 [InitializeOnLoad]
 public static class HeadPoseSceneSetup
@@ -32,6 +37,8 @@ public static class HeadPoseSceneSetup
 
     static HeadPoseSceneSetup()
     {
+        // Batch mode (CI, test runs) calls RunBatch explicitly instead.
+        if (Application.isBatchMode) return;
         EditorApplication.delayCall += () =>
         {
             if (!EditorApplication.isPlayingOrWillChangePlaymode)
@@ -42,13 +49,18 @@ public static class HeadPoseSceneSetup
     [MenuItem("Tools/Head Pose/Update Test Scene")]
     private static void RunFromMenu() => Run(true);
 
+    /// <summary>-executeMethod HeadPoseSceneSetup.RunBatch</summary>
+    public static void RunBatch() => Run(true);
+
     private static void Run(bool verbose)
     {
         bool settingsChanged = ConfigureSimulatorSettings(verbose);
         bool sceneChanged = UpgradeScene();
         settingsChanged |= EnableDisplayUtilities();
         if (settingsChanged || sceneChanged)
-            Debug.Log("[HeadPose] Test scene updated. Without a headset: hold right mouse to look, WASD/QE to move. " +
+            Debug.Log("[HeadPose] Test scene updated. For no-headset testing, enable " +
+                      "Project Settings ▸ XR Plug-in Management ▸ XR Interaction Toolkit ▸ " +
+                      "Automatically Instantiate Simulator Prefab, then hold right mouse to look, WASD/QE to move. " +
                       "Logging: press L in Play to record (rate and frame rate: select 'Session Logger').");
         else if (verbose)
             Debug.Log("[HeadPose] Test scene already up to date.");
@@ -85,12 +97,15 @@ public static class HeadPoseSceneSetup
             return false;
         }
 
-        if (auto.boolValue && editorOnly.boolValue && !classic.boolValue &&
+        if (!auto.boolValue && editorOnly.boolValue && !classic.boolValue &&
             prefabProp.objectReferenceValue == prefab)
             return false;
 
-        auto.boolValue = true;
-        editorOnly.boolValue = true; // never spawn the simulator in a headset build
+        // Opt-in only: auto-spawning the simulator in Play mode removes the real
+        // OpenXR HMD, leaving the camera on a static simulated head pose.
+        // Enable it in Project Settings manually when testing without a headset.
+        auto.boolValue = false;
+        editorOnly.boolValue = true; // keep the simulator out of headset builds
         classic.boolValue = false;
         prefabProp.objectReferenceValue = prefab;
         so.ApplyModifiedPropertiesWithoutUndo();
@@ -141,6 +156,42 @@ public static class HeadPoseSceneSetup
             }
         }
 
+        foreach (GameObject root in scene.GetRootGameObjects())
+        {
+            if (System.Array.IndexOf(RoomTargets, root.name) < 0) continue;
+            if (root.isStatic)
+            {
+                root.isStatic = false; // static batching would merge it; targets are tinted per object
+                changed = true;
+            }
+            if (root.GetComponent<AttentionTarget>() != null) continue;
+            root.AddComponent<AttentionTarget>();
+            changed = true;
+        }
+
+        if (!Has<HeadSignal>(scene))
+        {
+            GameObject rig = HeadSignalSceneBuilder.CreateHeadSignalRig(HeadSignalSceneBuilder.RoomBoardPosition, "FIXED BOX", 2,
+                holdSeconds: 6f, settleSeconds: 2.5f); // BACK is 180° away
+            SceneManager.MoveGameObjectToScene(rig, scene);
+            changed = true;
+        }
+
+        // Status boards built before FitTextToBox existed.
+        foreach (GameObject root in scene.GetRootGameObjects())
+            foreach (InstructedTargetTask task in root.GetComponentsInChildren<InstructedTargetTask>(true))
+            {
+                if (task.statusText == null || task.statusText.GetComponent<FitTextToBox>() != null) continue;
+                Transform bg = task.statusText.transform.parent != null
+                    ? task.statusText.transform.parent.Find("Board Background") : null;
+                Vector3 size = bg != null ? bg.localScale : new Vector3(1.25f, 0.85f, 1f);
+                FitTextToBox fit = task.statusText.gameObject.AddComponent<FitTextToBox>();
+                fit.width = size.x - 0.12f;
+                fit.height = size.y - 0.12f;
+                fit.Fit();
+                changed = true;
+            }
+
         if (!HasLogger(scene))
         {
             GameObject loggerGo = new GameObject("Session Logger");
@@ -154,16 +205,23 @@ public static class HeadPoseSceneSetup
         return changed;
     }
 
-    private static bool HasLogger(Scene scene)
+    private static readonly string[] RoomTargets = { "FIXED BOX", "LEFT", "RIGHT", "BACK", "UP", "DOWN" };
+
+    private static bool HasLogger(Scene scene) => Has<SessionLogger>(scene);
+
+    private static bool Has<T>(Scene scene) where T : Component
     {
         foreach (GameObject root in scene.GetRootGameObjects())
-            if (root.GetComponentInChildren<SessionLogger>(true) != null) return true;
+            if (root.GetComponentInChildren<T>(true) != null) return true;
         return false;
     }
 
     private static bool NeedsUpgrade(Scene scene)
     {
-        if (!HasLogger(scene)) return true;
+        if (!HasLogger(scene) || !Has<HeadSignal>(scene)) return true;
+        foreach (GameObject root in scene.GetRootGameObjects())
+            if (System.Array.IndexOf(RoomTargets, root.name) >= 0 && root.GetComponent<AttentionTarget>() == null)
+                return true;
         foreach (GameObject root in scene.GetRootGameObjects())
             foreach (Camera cam in root.GetComponentsInChildren<Camera>(true))
                 if (cam.CompareTag("MainCamera") && cam.GetComponent<InputSystemTrackedPoseDriver>() == null)

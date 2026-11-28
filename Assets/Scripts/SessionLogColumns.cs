@@ -5,15 +5,16 @@ using System.Text;
 /// <summary>
 /// Adds extra columns to the per-frame log (e.g. the estimator's per-object
 /// A/H/S/M/B scores from Milestone 2 on). Register with
-/// <see cref="SessionLogger.RegisterColumns"/> before recording starts; the
-/// column list is fixed for the whole recording.
+/// <see cref="SessionLogger.RegisterColumns"/> before recording starts.
+/// <see cref="ColumnNames"/> is read once when a recording starts and that
+/// column set is used for the whole recording.
 /// </summary>
 public interface ISessionLogColumns
 {
-    /// <summary>Column names, in order. Must not change while recording.</summary>
+    /// <summary>Column names, in order. Read once at the start of each recording.</summary>
     IReadOnlyList<string> ColumnNames { get; }
 
-    /// <summary>Append exactly one value per column, in the same order.</summary>
+    /// <summary>Append one value per column returned at recording start, in the same order.</summary>
     void WriteValues(SessionLogRow row);
 }
 
@@ -28,13 +29,13 @@ public sealed class SessionLogRow
 
     public int Count { get; private set; }
 
-    internal void Clear()
+    public void Clear()
     {
         sb.Clear();
         Count = 0;
     }
 
-    internal string Text => sb.ToString();
+    public string Text => sb.ToString();
 
     private void Separator()
     {

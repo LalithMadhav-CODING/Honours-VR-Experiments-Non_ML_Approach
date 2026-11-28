@@ -25,8 +25,9 @@ using XRController = UnityEngine.InputSystem.XR.XRController;
 ///       frames.csv     one row per rendered frame
 ///       session.json   metadata: device, refresh rate, units, column list
 ///
-/// In the editor SessionLogs/ sits next to Assets/; on a device it is under
-/// Application.persistentDataPath.
+/// In the editor recordings go to the folder set by <see cref="editorLogRoot"/>
+/// (D:\Unity\SessionLogs by default); on a device it is under
+/// Application.persistentDataPath/SessionLogs.
 ///
 /// Other scripts mark what is happening with the static API:
 /// <see cref="SetTrial"/>, <see cref="SetInstructedTarget"/>, <see cref="LogEvent"/>,
@@ -70,6 +71,11 @@ public class SessionLogger : MonoBehaviour
     [Tooltip("Starts / stops a recording.")]
     public Key toggleKey = Key.L;
 
+    [Header("XR controller controls")]
+    [Tooltip("Right primary button (A on Quest) starts / stops a recording, like the keyboard toggle; " +
+             "right trigger ends gameplay.")]
+    public bool controllerControls = true;
+
     [Header("Frame rate (applies even when logging is Off)")]
     [Tooltip("Headset: requested refresh rate (needs the headset to support it; Link may also need it set " +
              "in the Meta Quest Link app). No headset / simulator: caps the editor frame rate, VSync off.")]
@@ -82,6 +88,9 @@ public class SessionLogger : MonoBehaviour
     public string defaultTask = "free_view";
 
     [Header("Output")]
+    [Tooltip("Editor-only recording root. Recordings go to D:\\Unity\\SessionLogs by default; " +
+             "change this to move them. Builds use persistentDataPath/SessionLogs instead.")]
+    public string editorLogRoot = @"D:\Unity\SessionLogs";
     [Tooltip("Seconds between disk flushes (rows are always kept in order).")]
     public float flushInterval = 1f;
 
@@ -99,7 +108,7 @@ public class SessionLogger : MonoBehaviour
     /// <summary>Raised with the recording folder after a recording is closed.</summary>
     public static event Action<string> RecordingStopped;
 
-    /// <summary>Where recordings are written (SessionLogs/ next to Assets/ in the editor).</summary>
+    /// <summary>Where recordings are written (D:\Unity\SessionLogs in the editor).</summary>
     public static string LogRootFolder => RootFolder();
 
     /// <summary>Trial id and task name, written on every row until changed.</summary>
@@ -131,17 +140,14 @@ public class SessionLogger : MonoBehaviour
         if (Instance != null && !string.IsNullOrEmpty(evt)) Instance.pendingEvents.Add(evt);
     }
 
-    /// <summary>Extra columns (estimator scores, ...). Takes effect at the next recording.</summary>
+    /// <summary>Extra columns (estimator scores, ...). Can be called before the logger
+    /// exists; takes effect at the next recording.</summary>
     public static void RegisterColumns(ISessionLogColumns provider)
     {
-        if (Instance != null && provider != null && !Instance.providers.Contains(provider))
-            Instance.providers.Add(provider);
+        if (provider != null && !Providers.Contains(provider)) Providers.Add(provider);
     }
 
-    public static void UnregisterColumns(ISessionLogColumns provider)
-    {
-        if (Instance != null) Instance.providers.Remove(provider);
-    }
+    public static void UnregisterColumns(ISessionLogColumns provider) => Providers.Remove(provider);
 
     // ---------------- state ----------------
 
@@ -169,8 +175,9 @@ public class SessionLogger : MonoBehaviour
         "event",
     };
 
-    private readonly List<ISessionLogColumns> providers = new List<ISessionLogColumns>();
+    private static readonly List<ISessionLogColumns> Providers = new List<ISessionLogColumns>();
     private readonly List<ISessionLogColumns> activeProviders = new List<ISessionLogColumns>();
+    private readonly List<int> activeCounts = new List<int>(); // column count per provider, fixed at start
     private readonly List<string> pendingEvents = new List<string>();
     private readonly SessionLogRow row = new SessionLogRow();
     private readonly Stopwatch clock = new Stopwatch();
@@ -201,6 +208,9 @@ public class SessionLogger : MonoBehaviour
     private int savedVSync;
     private bool frameRateApplied;
 
+    private InputAction toggleRecordingAction;
+    private InputAction quitAction;
+
     // ---------------- lifecycle ----------------
 
     private void Awake()
@@ -223,13 +233,28 @@ public class SessionLogger : MonoBehaviour
 
     private void Update()
     {
-        if (!LoggingEnabled) return;
-        Keyboard kb = Keyboard.current;
-        if (kb != null && kb[toggleKey].wasPressedThisFrame)
+        if (LoggingEnabled)
+        {
+            Keyboard kb = Keyboard.current;
+            if (kb != null && kb[toggleKey].wasPressedThisFrame)
+            {
+                if (IsRecording) StopRecording();
+                else StartRecording();
+            }
+        }
+
+        if (!controllerControls || toggleRecordingAction == null) return;
+
+        // Right A: start / stop a recording (same as the keyboard toggle).
+        if (toggleRecordingAction.WasPressedThisFrame())
         {
             if (IsRecording) StopRecording();
             else StartRecording();
         }
+
+        // Right trigger: end gameplay. OnDisable closes an open recording first.
+        if (quitAction.WasPressedThisFrame())
+            EndGameplay();
     }
 
     // LateUpdate with a late execution order: the Tracked Pose Driver and all
@@ -264,13 +289,54 @@ public class SessionLogger : MonoBehaviour
         if (paused && writer != null) writer.Flush();
     }
 
-    private void OnDisable() => StopRecording();
+    private void OnEnable()
+    {
+        if (!controllerControls) return;
+        if (toggleRecordingAction == null) CreateControllerActions();
+        toggleRecordingAction.Enable();
+        quitAction.Enable();
+    }
+
+    private void OnDisable()
+    {
+        StopRecording();
+        DisableControllerActions();
+    }
 
     private void OnDestroy()
     {
         StopRecording();
         RestoreFrameRate();
+        DisableControllerActions();
+        toggleRecordingAction?.Dispose();
+        quitAction?.Dispose();
         if (Instance == this) Instance = null;
+    }
+
+    // Bound by usage so these work with a real OpenXR controller and with the
+    // XR Interaction Simulator's simulated controllers.
+    private void CreateControllerActions()
+    {
+        toggleRecordingAction = new InputAction("Start / Stop Recording", InputActionType.Button,
+            "<XRController>{RightHand}/primaryButton");
+        quitAction = new InputAction("End Gameplay", InputActionType.Button,
+            "<XRController>{RightHand}/triggerButton");
+    }
+
+    private void DisableControllerActions()
+    {
+        quitAction?.Disable();
+        toggleRecordingAction?.Disable();
+    }
+
+    private static void EndGameplay()
+    {
+#if UNITY_EDITOR
+        // Stopping Play calls OnDisable, which closes an open recording first.
+        UnityEditor.EditorApplication.isPlaying = false;
+#else
+        Application.Quit();
+#endif
     }
 
     // ---------------- frame rate ----------------
@@ -354,7 +420,7 @@ public class SessionLogger : MonoBehaviour
         }
 
         activeProviders.Clear();
-        activeProviders.AddRange(providers);
+        activeProviders.AddRange(Providers);
         List<string> columns = BuildColumns();
         columnCount = columns.Count;
         writer.WriteLine(string.Join(",", columns));
@@ -429,7 +495,14 @@ public class SessionLogger : MonoBehaviour
     private List<string> BuildColumns()
     {
         List<string> columns = new List<string>(BaseColumns);
-        foreach (ISessionLogColumns p in activeProviders) columns.AddRange(p.ColumnNames);
+        activeCounts.Clear();
+        foreach (ISessionLogColumns p in activeProviders)
+        {
+            // Read once per recording: providers may fix their column set here.
+            IReadOnlyList<string> names = p.ColumnNames;
+            activeCounts.Add(names.Count);
+            columns.AddRange(names);
+        }
         columns.AddRange(TailColumns);
         return columns;
     }
@@ -439,7 +512,7 @@ public class SessionLogger : MonoBehaviour
         if (head == null) return;
         Quaternion q = head.rotation;
         angularVelocityValid = havePrevious && t > previousTime;
-        if (angularVelocityValid) angularVelocity = AngularVelocity(previousRotation, q, (float)(t - previousTime));
+        if (angularVelocityValid) angularVelocity = HeadSignalMath.AngularVelocity(previousRotation, q, (float)(t - previousTime));
         previousRotation = q;
         previousTime = t;
         havePrevious = true;
@@ -487,10 +560,11 @@ public class SessionLogger : MonoBehaviour
         row.Add(estTarget);
         row.Add(estConf);
 
-        foreach (ISessionLogColumns p in activeProviders)
+        for (int i = 0; i < activeProviders.Count; i++)
         {
+            ISessionLogColumns p = activeProviders[i];
             int before = row.Count;
-            int expected = p.ColumnNames.Count;
+            int expected = activeCounts[i];
             p.WriteValues(row);
             int written = row.Count - before;
             if (written < expected) row.AddBlank(expected - written);
@@ -531,16 +605,6 @@ public class SessionLogger : MonoBehaviour
         row.Add(q.x); row.Add(q.y); row.Add(q.z); row.Add(q.w);
     }
 
-    /// <summary>World-axis angular velocity in deg/s between two orientations.</summary>
-    private static Vector3 AngularVelocity(Quaternion from, Quaternion to, float dt)
-    {
-        Quaternion delta = to * Quaternion.Inverse(from);
-        if (delta.w < 0f) delta = new Quaternion(-delta.x, -delta.y, -delta.z, -delta.w); // shortest arc
-        delta.ToAngleAxis(out float angle, out Vector3 axis);
-        if (float.IsNaN(axis.x) || float.IsInfinity(axis.x) || angle < 1e-4f) return Vector3.zero;
-        return axis.normalized * (angle / dt);
-    }
-
     // ---------------- helpers ----------------
 
     private void ResolveHead()
@@ -562,11 +626,19 @@ public class SessionLogger : MonoBehaviour
         }
     }
 
+    /// <summary>Tests: write recordings here instead of SessionLogs/. Null = default.</summary>
+    public static string RootOverride;
+
     private static string RootFolder()
     {
+        if (!string.IsNullOrEmpty(RootOverride)) return RootOverride;
 #if UNITY_EDITOR
-        // Next to Assets/, outside the asset database. Kept out of git (participant data).
-        return Path.GetFullPath(Path.Combine(Application.dataPath, "..", "SessionLogs"));
+        // Keep participant data outside the repo. Static callers (the log viewer)
+        // use the default even when no SessionLogger instance exists.
+        string root = Instance != null && !string.IsNullOrWhiteSpace(Instance.editorLogRoot)
+            ? Instance.editorLogRoot
+            : @"D:\Unity\SessionLogs";
+        return Path.GetFullPath(root);
 #else
         return Path.Combine(Application.persistentDataPath, "SessionLogs");
 #endif

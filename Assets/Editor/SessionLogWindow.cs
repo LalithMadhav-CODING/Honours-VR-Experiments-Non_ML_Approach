@@ -8,7 +8,7 @@ using UnityEditor;
 using UnityEngine;
 
 /// <summary>
-/// Tools ▸ Head Pose ▸ Session Logs — every recording under SessionLogs/,
+/// Tools ▸ Head Pose ▸ Session Logs — every recording under D:\Unity\SessionLogs (editor),
 /// newest first, each checked like Tools/check_session_log.py. Refreshes when
 /// the window gets focus and whenever a recording stops.
 /// </summary>
@@ -133,7 +133,7 @@ public class SessionLogWindow : EditorWindow
             EditorGUILayout.HelpBox(
                 "No recordings yet.\n\n" +
                 "1. Select 'Session Logger' in the HeadPoseTest scene and set Logging Rate (default: Every frame).\n" +
-                "2. Press Play, then L to start and stop recording.\n\n" +
+                "2. Press Play, then L to start and stop recording (or A on the right controller).\n\n" +
                 "Recordings are saved to:\n" + SessionLogger.LogRootFolder, MessageType.Info);
             return;
         }
