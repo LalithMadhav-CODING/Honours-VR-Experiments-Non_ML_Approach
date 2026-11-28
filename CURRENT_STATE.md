@@ -30,11 +30,12 @@ then add a dated entry to the top of the change log.
 
 **Not verified**
 - Behaviour inside the headset over Quest Link (README acceptance checklist) —
-  in particular that the HUD numbers are now readable.
+  in particular that the HUD numbers are now readable and that the camera follows
+  head rotation after the XR-simulator fix (2026-11-28).
 
 **Known issues / to do**
 - XR Interaction Simulator has no XR tracking origin, so the camera height is the authored Camera Offset
-  (1.6 m in the `HS_` scenes, 1.3 m in `HeadPoseTest`); on the headset, floor tracking sets the real height.
+  (1.6 m in the `HS_` scenes, 1.0 m in `HeadPoseTest`); on the headset, floor tracking sets the real height.
 - Debug readouts of very close targets (5° pair) overlap; acceptable for a debug view.
 - `productName` / `companyName` are still the URP template defaults.
 - `TutorialInfo/` and `Readme.asset` are template leftovers (`SampleScene` removed 2026-11-28).
@@ -51,6 +52,34 @@ Input System 1.20 (active input handling: Input System only).
 ## Change log
 
 Newest first. One entry per change set; reference the commit when there is one.
+
+### 2026-11-28 — Controller controls for recording and quitting
+- `Scripts/SessionLogger.cs`: three Input System actions bound by usage so they work with OpenXR and the XR
+  Interaction Simulator: right primary (A) starts a recording when idle, left primary (X) ends the current
+  recording, right trigger ends gameplay (`EditorApplication.isPlaying = false` in the editor, `Application.Quit()`
+  in a build). Enabled/disabled with the component; keyboard L toggle kept. Quit closes any open recording first.
+- Verified in Unity 6000.6.2f1 batch mode: no compile errors; a temporary editor probe confirmed all three actions
+  are created, enabled, have the expected `<XRController>{...}` bindings, and resolve to controls on simulated
+  left/right controllers. **Button presses not yet tested with a real headset.**
+- Scene note: *Record On Play* is currently enabled on the Session Logger, so a recording is already running when
+  Play starts — press left X to close it before right A can start a new one.
+
+
+### 2026-11-28 — Fix VR camera stuck facing one direction
+- Root cause: `HeadPoseSceneSetup` forced the XR Interaction Simulator to auto-instantiate
+  on every editor compile. With a headset connected, the simulator's
+  `SimulatedDeviceLifecycleManager` (`m_RemoveOtherHMDDevices: 1`) removed the real
+  OpenXR HMD and fed the camera's Input System `TrackedPoseDriver` a static simulated HMD.
+- Fix: the simulator is opt-in. The setup script now writes
+  `m_AutomaticallyInstantiateSimulatorPrefab: 0` (so it cannot silently re-enable on
+  compile), the settings asset ships with 0, and the simulator prefab no longer removes
+  other HMD devices (`m_RemoveOtherHMDDevices: 0`) as a second layer of protection.
+- No-headset testing still works: tick Project Settings ▸ XR Plug-in Management ▸ XR
+  Interaction Toolkit ▸ Automatically Instantiate Simulator Prefab, then hold right mouse
+  to look and WASD/QE to move.
+- Verified: config assertions RED before / GREEN after; Unity 6000.6.2f1 batch-mode import
+  exit 0, no compile errors, setting unchanged after import. **Headset rotation not yet
+  verified on device** — tick the README checklist.
 
 ### 2026-11-28 — Milestone 2: head signal `H` (branch `milestone-2-head-signal`)
 - Runtime code moved into an assembly definition `Assets/Scripts/HeadPose.asmdef` so tests can reference it.

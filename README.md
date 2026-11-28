@@ -67,6 +67,13 @@ This is a complete Unity 6 project — clone/open the repo folder in Unity Hub, 
    - Face the direction you want to be "forward" and recenter in the headset (hold the Meta button) so FIXED BOX is in front of you.
 5. The scene contains a soft sage floor, a stationary **FIXED BOX** straight ahead, targets **LEFT** and **RIGHT** (90°), **BACK** (180°), **UP** and **DOWN** (about 45°), a Test Tasks Board to the front-left and the head-locked info panel. Positions assume a standing eye height of about 1.6 m.
 
+### Controller controls
+
+- **Right primary (A on Quest)** — start a recording when none is running.
+- **Left primary (X on Quest)** — end the current recording; `frames.csv` and `session.json` are closed.
+- **Right trigger** — end gameplay (stops Play in the editor, quits a build). An open recording is closed first.
+- Keyboard **L** still toggles recording. If *Record On Play* is enabled on the Session Logger, a recording starts automatically — press left X first, then right A to start the next one.
+
 ### Things to do to test
 
 1. Stand at the centre and look straight at **FIXED BOX**. POS y should be about your eye height, YAW near 0, FWD near (0, 0, 1).
@@ -97,7 +104,8 @@ Keep the XR Origin stationary during tests 2–7: if the origin moves, POS chang
 | --- | --- |
 | No info panel in headset | Correct scene open; XR camera tagged `MainCamera`; `Head Pose Bootstrap` present |
 | Panel too small or in the way | Select `Head Pose HUD`: raise `panelWidth` and `panelHeight` (text scales to fit), lower `distance`, or change `verticalOffset` |
-| Camera does not move | XR Origin (VR) present with Tracked Pose Driver; no second Main Camera |
+| Camera does not move / stays fixed in the headset | XR Origin (VR) present with Tracked Pose Driver; **XR Interaction Simulator must be off** (Project Settings ▸ XR Plug-in Management ▸ XR Interaction Toolkit ▸ *Automatically Instantiate Simulator Prefab* unchecked) when using a headset — it replaces the real HMD with a static simulated one |
+| Camera does not move (no headset) | Simulator opt-in: tick *Automatically Instantiate Simulator Prefab* above, then hold right mouse to look and WASD/QE to move |
 | Black screen | Meta Link set as active OpenXR runtime; Link started before pressing Play; OpenXR enabled for Windows standalone |
 | Numbers frozen at zero | Headset awake and being worn; stop Play, restart Link, press Play again |
 | Floor too high or low | Redo floor height in the headset's boundary setup |
