@@ -16,22 +16,42 @@ MonoBehaviour:
   darkStyle: {fileID: 7433441132597879392, guid: 1f902e57f049a7f47986618de93f5ee1, type: 3}
   lightStyle: {fileID: 7433441132597879392, guid: 69e7ab73923f93149821ac3a88b84856, type: 3}
   icon: {fileID: 2800000, guid: 727a75301c3d24613a3ebcec4a24c2c8, type: 3}
-  title: URP Empty Template
+  title: "Head-Pose Attention Estimator — Project Guide"
   sections:
-  - heading: Welcome to the Universal Render Pipeline
-    text: This template includes the settings and assets you need to start creating with the Universal Render Pipeline.
+  - heading: "Start here"
+    text: "The Hierarchy lists the three test scenes when the project opens. <b>HeadPoseTest</b> is loaded; <b>HS_AngularGrid</b> and <b>HS_Spacing</b> are listed unloaded. Each scene has its own XR rig, so load only one at a time: right-click a scene in the Hierarchy ▸ Load Scene / Unload Scene / Set Active Scene. (Tools ▸ Head Pose ▸ Show All Test Scenes lists them again.)\n\n1. Meta Quest Link app: Settings ▸ General ▸ OpenXR Runtime ▸ Set Meta Quest Link as active.\n2. Connect the Quest 2 by USB, start Link in the headset and wait for the Link home.\n3. Recenter facing forward (hold the Meta button), then press Play.\n\nNo headset: Project Settings ▸ XR Plug-in Management ▸ XR Interaction Toolkit ▸ Automatically Instantiate Simulator Prefab, then hold right mouse to look and WASD/QE to move. Turn it off again before using the headset."
     linkText: 
-    url:
-  - heading: URP Documentation
-    text:
-    linkText: Read more about URP
-    url: https://docs.unity3d.com/Packages/com.unity.render-pipelines.universal@latest
-  - heading: Forums
-    text:
-    linkText: Get answers and support
-    url: https://forum.unity.com/forums/universal-render-pipeline.383/
-  - heading: Report bugs
-    text:
-    linkText: Submit a report
-    url: https://unity3d.com/unity/qa/bug-reporting
+    url: 
+  - heading: "How a scene runs"
+    text: "On Play:\n• The headset drives Main Camera (XR Origin ▸ Camera Offset ▸ Main Camera, Tracked Pose Driver).\n• The head-locked HUD (below your line of sight) shows position, pitch / yaw / roll, forward, quaternion and the current HEAD TARGET at 10 Hz.\n• Head Signal scores every object with an AttentionTarget each frame: angle from head forward minus its angular size, a 15° cone, 10 m range, occlusion, head-speed weighting and dwell. The best one is the head target (green in the debug view; amber = also in the cone).\n• Session Logger writes one CSV row per frame while a recording is running. HeadPoseTest: 30 Hz and Record On Play are on, so a recording starts with Play. HS_ scenes: logging is Off until you pick a rate on the Session Logger.\n• The status board runs the instructed-look task when you press T or B."
+    linkText: 
+    url: 
+  - heading: "Scenes"
+    text: "<b>HeadPoseTest</b> (Milestone 1 room, now with targets): FIXED BOX ahead, LEFT / RIGHT at 90°, BACK at 180°, UP / DOWN at about 45°, tasks board front-left.\n<b>HS_AngularGrid</b>: 17 spheres 3 m away at known angles (centre, ±10/20/30/45° left–right, ±15/25° up–down, four 20° diagonals).\n<b>HS_Spacing</b>: pairs 30/20/15/10/5° apart (with a 15° cone, pairs ≤ 15° compete), plus an occlusion / range station: NEAR hides BEHIND, PEEK is half hidden, FAR is beyond 10 m."
+    linkText: 
+    url: 
+  - heading: "Controls (Play mode)"
+    text: "A (right) — start a recording · X (left) — stop it   [keyboard L toggles]\nB (right) — start / abort the instructed-look task   [T]\nY (left) — show / hide the head-signal view   [G]\nLeft trigger — show / hide the HUD   [U]\nRight trigger — end Play (an open recording is closed first)\n\nHeadPoseTest starts recording on Play: press X first if you want the task in its own recording, then B."
+    linkText: 
+    url: 
+  - heading: "Tasks — Milestone 1: head pose (HeadPoseTest)"
+    text: "1. Look at FIXED BOX: POS y ≈ eye height, YAW ≈ 0, FWD ≈ (0, 0, 1).\n2. Turn to LEFT / RIGHT: YAW ≈ −90 / +90, FWD x ≈ −1 / +1.\n3. Look at UP, then DOWN: PITCH is negative looking up, positive looking down.\n4. Tilt your head: ROLL positive tilting left; YAW stays put.\n5. Step towards / away from FIXED BOX: POS z rises and falls.\n6. Hold still 5 s: numbers stay steady (no drift).\nTick the acceptance checklist in README.md."
+    linkText: 
+    url: 
+  - heading: "Tasks — Milestone 1b: logging"
+    text: "1. Press A (or L) to start a recording, move around for ~30 s, press X to stop.\n2. Tools ▸ Head Pose ▸ Session Logs shows the recording; open its folder.\n3. Check it: python Tools/check_session_log.py \"D:\\Unity\\SessionLogs\" (newest recording) — it reports the frame rate, columns and any gaps."
+    linkText: 
+    url: 
+  - heading: "Tasks — Milestone 2: head signal H"
+    text: "1. HS_AngularGrid: look at each sphere — it turns green and the HUD HEAD TARGET line names it.\n2. Turn your head quickly: H drops, then recovers when you stop.\n3. Press B (or T) and follow the orange ring (3 s per target, 2 rounds; a blue ring marks the centre between cues). The board shows accuracy per target and time to reach it.\n4. HS_Spacing: the 5° pair competes (both amber / green). BEHIND is never selected; FAR never turns green.\n5. Same checks in HeadPoseTest with the six room objects. Switch the debug view off (Y / G) for participant sessions."
+    linkText: 
+    url: 
+  - heading: "Where data is stored"
+    text: "<b>Recordings are never stored in the repo</b> (participant data). In the editor they go to D:\\Unity\\SessionLogs (Editor Log Root on the Session Logger); in a build, persistentDataPath/SessionLogs. /SessionLogs/ is also git-ignored in case the root is pointed inside the project.\n\nEach recording is one folder: SessionLogs/<participant>/<participant>_<session>_<yyyyMMdd-HHmmss>/\n• frames.csv — one row per frame (or per tick at a fixed rate), invariant culture, schema in PLAN.md §4.\n• session.json — device, refresh rate, units, schema version and the column list.\n\nBy stage:\n<b>Milestone 1</b> — nothing is written; HeadPoseTracker prints HEAD POSE lines to the Console once per second (debug only).\n<b>Milestone 1b</b> — the 48 base columns: IDs (participant, session, trial, task, frame, t_unity, t_unix_ms), head position / quaternion / forward / angular velocity, both controllers (tracked flag, position, quaternion), est_target, est_conf, reference gaze gaze_* (Quest Pro only — blank on the Quest 2), instructed_target, event.\n<b>Milestone 2</b> — same files plus est_head_speed, est_head_target, est_head_target_dwell and est_H_/est_theta_/est_dwell_<target> per target; est_target = head target. The task fills trial_id, instructed_target and the events task_start, rest_on, cue_on:<id>, cue_off:<id>, task_end:accuracy=….\n\nIn the repo: code in Assets/Scripts (Milestone 2 in Assets/Scripts/Attention), editor tools in Assets/Editor, scenes in Assets/Scenes, tests in Assets/Tests, log checker and test runner in Tools/. Progress and verification notes: CURRENT_STATE.md."
+    linkText: 
+    url: 
+  - heading: "Documentation"
+    text: "README.md (setup, controls, checklists), PLAN.md (estimator, milestones, logging schema, experiments), CURRENT_STATE.md (status and change log) — all in the project folder."
+    linkText: "Open the repository on GitHub"
+    url: "https://github.com/LalithMadhav-CODING/Honours-VR-Experiments-Non_ML_Approach"
   loadedLayout: 1

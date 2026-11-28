@@ -38,7 +38,7 @@ then add a dated entry to the top of the change log.
   (1.6 m in the `HS_` scenes, 1.0 m in `HeadPoseTest`); on the headset, floor tracking sets the real height.
 - Debug readouts of very close targets (5° pair) overlap; acceptable for a debug view.
 - `productName` / `companyName` are still the URP template defaults.
-- `TutorialInfo/` and `Readme.asset` are template leftovers (`SampleScene` removed 2026-11-28).
+- `TutorialInfo/` holds the template's readme inspector, now used for the project guide (`Readme.asset`); `SampleScene` removed 2026-11-28.
 - Android / standalone-Quest XR not configured (Link only).
 - `HeadPoseTracker`'s Console log still uses `Update()`, `Time.time` and the system locale — it is
   debug output only; `SessionLogger` is the data source (LateUpdate, invariant culture, wall clock).
@@ -52,6 +52,15 @@ Input System 1.20 (active input handling: Input System only).
 ## Change log
 
 Newest first. One entry per change set; reference the commit when there is one.
+
+### 2026-11-28 — Scenes in the Hierarchy on open; in-editor project guide
+- `Editor/ProjectStartup.cs`: once per editor launch (not in batch mode), opens `HeadPoseTest` if nothing is open
+  and lists the other Build Settings scenes beneath it **unloaded** (one XR rig at a time). Leaves non-test scenes
+  alone; never discards unsaved work. Menu: Tools ▸ Head Pose ▸ Show All Test Scenes.
+- `Assets/Readme.asset` (shown in the Inspector on open by the template's `ReadmeEditor`) rewritten as the project
+  guide: start here, how a scene runs, scenes, controls, tasks for Milestones 1 / 1b / 2, where data is stored.
+  The template's *Remove Readme Assets* button was removed so the guide cannot be deleted by a click.
+- README: link to the guide, scenes open automatically, new *Where data is stored (by milestone)* section.
 
 ### 2026-11-28 — Controller buttons for the task, head-signal view and HUD
 - `Scripts/Attention/InstructedTargetTask.cs`: right secondary (B) starts / aborts the task, like T; the board

@@ -14,6 +14,7 @@ It estimates the likely attended object; it does not measure eye gaze.
 - **Plan, milestones, experiments and the shared logging schema:** [`PLAN.md`](PLAN.md)
 - **Current state and change log:** [`CURRENT_STATE.md`](CURRENT_STATE.md)
 - **ML approach** (learned gaze predictor, same inputs and log format): [Honours-VR-Experiments-ML_Approach](https://github.com/LalithMadhav-CODING/Honours-VR-Experiments-ML_Approach)
+- **In Unity:** when the project opens, the Inspector shows the **project guide** (`Assets/Readme.asset`: how the scenes run, tasks for each milestone, where data goes) and the Hierarchy lists the three test scenes (`HeadPoseTest` loaded, `HS_AngularGrid` / `HS_Spacing` unloaded — load one at a time).
 
 | Device | Role |
 | --- | --- |
@@ -60,7 +61,7 @@ This is a complete Unity 6 project — clone/open the repo folder in Unity Hub, 
 ### Run it
 
 1. Open this repo folder as a project in Unity 6 Hub (first import may take a few minutes).
-2. Open `Assets/Scenes/HeadPoseTest.unity` (Unity may open a different or empty scene first).
+2. `HeadPoseTest` opens automatically, with the two `HS_` scenes listed unloaded beneath it in the Hierarchy (`Editor/ProjectStartup.cs`; **Tools ▸ Head Pose ▸ Show All Test Scenes** to list them again). Each scene has its own XR rig, so keep only one loaded: right-click a scene ▸ *Load Scene* / *Unload Scene* / *Set Active Scene*.
 3. In the Meta Quest Link desktop app: Settings → General → OpenXR Runtime → **Set Meta Quest Link as active**. This is the one thing that must be set on the PC and cannot be stored in the project.
 4. Connect the Quest 2 by USB 3, accept the data-access prompt, and start Quest Link from inside the headset. Wait until you see the Link home environment, **then** press **Play** in Unity.
    - Set your floor height in the headset's boundary setup; the scene uses a floor-level tracking origin.
@@ -188,6 +189,27 @@ Edit-mode tests cover the maths, HeadSignal behaviour (cone, size, occlusion, ra
 switching, log columns) and every scene: wiring, target angles, and that pointing at each target selects it.
 Play-mode tests run the scenes: the head target follows the camera, a full task with an automatic looker
 scores 100 % and writes a complete log, occlusion holds in play, and the cue ring surrounds the target.
+
+### Where data is stored (by milestone)
+
+Recordings are **never stored in the repo** (participant data). In the editor they go to `D:\Unity\SessionLogs`
+(*Editor Log Root* on the Session Logger); in a build, `persistentDataPath/SessionLogs`. `/SessionLogs/` is also
+git-ignored in case the root is pointed inside the project. Each recording is one folder:
+
+```
+SessionLogs/<participant>/<participant>_<session>_<yyyyMMdd-HHmmss>/
+    frames.csv     one row per frame (or per tick at a fixed rate); schema in PLAN.md §4
+    session.json   device, refresh rate, units, schema version, column list
+```
+
+| Stage | What is recorded | Where it lives in the repo |
+| --- | --- | --- |
+| Milestone 1 — head pose | Nothing written. `HeadPoseTracker` prints `HEAD POSE \| ...` to the Console once per second (debug only). | `Assets/Scripts/HeadPose*.cs`, `Assets/Scenes/HeadPoseTest.unity` |
+| Milestone 1b — logger | `frames.csv` with 48 base columns: IDs, head position / quaternion / forward / angular velocity, both controllers, `est_target`, `est_conf`, `gaze_*` (Quest Pro only, blank on Quest 2), `instructed_target`, `event`; plus `session.json`. | `Assets/Scripts/SessionLogger.cs`, `SessionLogColumns.cs`, `Assets/Editor/SessionLog*.cs`, `Tools/check_session_log.py` |
+| Milestone 2 — head signal `H` | Same files, plus `est_head_speed`, `est_head_target`, `est_head_target_dwell` and `est_H_/est_theta_/est_dwell_<target>`; `est_target` = head target. The task fills `trial_id`, `instructed_target` and its events. | `Assets/Scripts/Attention/`, `Assets/Scenes/HS_*.unity`, `Assets/Tests/`, `Tools/run_unity_tests.sh` |
+
+Check a recording with `python3 Tools/check_session_log.py "D:\Unity\SessionLogs"` (newest recording), or browse
+them in **Tools ▸ Head Pose ▸ Session Logs**.
 
 ### Things to check in the headset
 

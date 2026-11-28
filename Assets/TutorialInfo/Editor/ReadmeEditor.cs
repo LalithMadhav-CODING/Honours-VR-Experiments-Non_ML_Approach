@@ -42,36 +42,6 @@ sealed class ReadmeEditor : Editor
         return (Readme)readmeObject;
     }
     
-    void RemoveTutorial()
-    {
-        if (EditorUtility.DisplayDialog("Remove Readme Assets",
-            
-            $"All contents under {k_ReadmeSourceDirectory} will be removed, are you sure you want to proceed?",
-            "Proceed",
-            "Cancel"))
-        {
-            if (Directory.Exists(k_ReadmeSourceDirectory))
-            {
-                FileUtil.DeleteFileOrDirectory(k_ReadmeSourceDirectory);
-                FileUtil.DeleteFileOrDirectory(k_ReadmeSourceDirectory + ".meta");
-            }
-            else
-            {
-                Debug.Log($"Could not find the Readme folder at {k_ReadmeSourceDirectory}");
-            }
-
-            var readmeAsset = SelectReadme();
-            if (readmeAsset != null)
-            {
-                var path = AssetDatabase.GetAssetPath(readmeAsset);
-                FileUtil.DeleteFileOrDirectory(path + ".meta");
-                FileUtil.DeleteFileOrDirectory(path);
-            }
-
-            AssetDatabase.Refresh();
-        }
-    }
-
     //Remove ImGUI
     protected sealed override void OnHeaderGUI() { }
     public sealed override void OnInspectorGUI() { }
@@ -119,9 +89,8 @@ sealed class ReadmeEditor : Editor
             root.Add(part);
         }
 
-        var button = new Button(RemoveTutorial) { text = "Remove Readme Assets" };
-        button.AddToClassList("remove-readme-button");
-        root.Add(button);
+        // The template's "Remove Readme Assets" button is gone: Readme.asset is now the
+        // project guide shown when the project opens, so it must not be deleted by a click.
 
         return root;
     }
