@@ -25,8 +25,9 @@ using XRController = UnityEngine.InputSystem.XR.XRController;
 ///       frames.csv     one row per rendered frame
 ///       session.json   metadata: device, refresh rate, units, column list
 ///
-/// In the editor SessionLogs/ sits next to Assets/; on a device it is under
-/// Application.persistentDataPath.
+/// In the editor recordings go to the folder set by <see cref="editorLogRoot"/>
+/// (D:\Unity\SessionLogs by default); on a device it is under
+/// Application.persistentDataPath/SessionLogs.
 ///
 /// Other scripts mark what is happening with the static API:
 /// <see cref="SetTrial"/>, <see cref="SetInstructedTarget"/>, <see cref="LogEvent"/>,
@@ -87,6 +88,9 @@ public class SessionLogger : MonoBehaviour
     public string defaultTask = "free_view";
 
     [Header("Output")]
+    [Tooltip("Editor-only recording root. Recordings go to D:\\Unity\\SessionLogs by default; " +
+             "change this to move them. Builds use persistentDataPath/SessionLogs instead.")]
+    public string editorLogRoot = @"D:\Unity\SessionLogs";
     [Tooltip("Seconds between disk flushes (rows are always kept in order).")]
     public float flushInterval = 1f;
 
@@ -104,7 +108,7 @@ public class SessionLogger : MonoBehaviour
     /// <summary>Raised with the recording folder after a recording is closed.</summary>
     public static event Action<string> RecordingStopped;
 
-    /// <summary>Where recordings are written (SessionLogs/ next to Assets/ in the editor).</summary>
+    /// <summary>Where recordings are written (D:\Unity\SessionLogs in the editor).</summary>
     public static string LogRootFolder => RootFolder();
 
     /// <summary>Trial id and task name, written on every row until changed.</summary>
@@ -636,8 +640,12 @@ public class SessionLogger : MonoBehaviour
     {
         if (!string.IsNullOrEmpty(RootOverride)) return RootOverride;
 #if UNITY_EDITOR
-        // Next to Assets/, outside the asset database. Kept out of git (participant data).
-        return Path.GetFullPath(Path.Combine(Application.dataPath, "..", "SessionLogs"));
+        // Keep participant data outside the repo. Static callers (the log viewer)
+        // use the default even when no SessionLogger instance exists.
+        string root = Instance != null && !string.IsNullOrWhiteSpace(Instance.editorLogRoot)
+            ? Instance.editorLogRoot
+            : @"D:\Unity\SessionLogs";
+        return Path.GetFullPath(root);
 #else
         return Path.Combine(Application.persistentDataPath, "SessionLogs");
 #endif

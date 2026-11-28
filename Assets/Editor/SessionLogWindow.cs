@@ -8,7 +8,7 @@ using UnityEditor;
 using UnityEngine;
 
 /// <summary>
-/// Tools ▸ Head Pose ▸ Session Logs — every recording under SessionLogs/,
+/// Tools ▸ Head Pose ▸ Session Logs — every recording under D:\Unity\SessionLogs (editor),
 /// newest first, each checked like Tools/check_session_log.py. Refreshes when
 /// the window gets focus and whenever a recording stops.
 /// </summary>

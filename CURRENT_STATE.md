@@ -53,6 +53,14 @@ Input System 1.20 (active input handling: Input System only).
 
 Newest first. One entry per change set; reference the commit when there is one.
 
+### 2026-11-28 — Recordings now saved to D:\Unity\SessionLogs
+- `Scripts/SessionLogger.cs`: added *Editor Log Root* (default `D:\Unity\SessionLogs`), used by `RootFolder()` and
+  therefore by `LogRootFolder`, the log viewer and the checker. Builds still use `persistentDataPath/SessionLogs`.
+  Existing recordings under the project folder are left alone; only new recordings use the new root.
+- Verified in Unity 6000.6.2f1 batch mode: no compile errors; editor probe confirmed `SessionLogger.LogRootFolder`
+  resolves to `D:\Unity\SessionLogs` and the scene serializes the same value. **Not yet verified with a real
+  recording** (no headset); press right A / L in Play, then check Tools ▸ Head Pose ▸ Session Logs.
+
 ### 2026-11-28 — Controller controls for recording and quitting
 - `Scripts/SessionLogger.cs`: three Input System actions bound by usage so they work with OpenXR and the XR
   Interaction Simulator: right primary (A) starts a recording when idle, left primary (X) ends the current
@@ -116,7 +124,8 @@ Newest first. One entry per change set; reference the commit when there is one.
   through Meta Quest Display Utilities (enabled for Windows by the setup script; falls back to a warning to set it
   in the Meta Quest Link app). No headset: caps the editor frame rate with VSync off, restored on exit.
 - Output: `SessionLogs/<participant>/<participant>_<session>_<yyyyMMdd-HHmmss>/{frames.csv, session.json}`
-  next to `Assets/` in the editor, `persistentDataPath/SessionLogs/` on device. `SessionLogs/` is git-ignored.
+  under `D:\Unity\SessionLogs` in the editor (configurable via *Editor Log Root* on the Session Logger),
+  `persistentDataPath/SessionLogs/` on device. Outside the repo, so no participant data is git-ignored by accident.
 - Samples in `LateUpdate` at execution order 10000; invariant culture; `t_unix_ms` from a stopwatch
   anchored to UTC at start (monotonic); head pose world space; angular velocity deg/s, world axes;
   controllers = Input System grip pose converted to world space.
