@@ -13,7 +13,8 @@ using Random = System.Random;
 /// target at a time with a ring, the participant turns to look at it, and the
 /// trial is scored by how often the head target matched it.
 ///
-/// Press <see cref="startKey"/> to start or abort. With
+/// Press <see cref="startKey"/> or the right controller's secondary button
+/// (B on Quest) to start or abort. With
 /// <see cref="recordWhileRunning"/> the SessionLogger records exactly the
 /// task. Logged: trial_id / task, instructed_target, and events
 /// task_start, rest_on, cue_on:&lt;id&gt;, cue_off:&lt;id&gt;, task_end:&lt;accuracy&gt;.
@@ -28,6 +29,8 @@ public class InstructedTargetTask : MonoBehaviour
     [Header("Task")]
     public string taskName = "instructed_look";
     public Key startKey = Key.T;
+    [Tooltip("Right secondary button (B on Quest) also starts / aborts the task.")]
+    public bool controllerControls = true;
     [Tooltip("Rounds through all task targets, each in a new random order.")]
     [Min(1)] public int repeats = 2;
     [Tooltip("Seconds each target stays cued.")]
@@ -77,11 +80,12 @@ public class InstructedTargetTask : MonoBehaviour
     private Material cueMaterial;
     private bool startedRecording;
     private string idleText;
+    private InputAction controllerStartAction;
 
     private void Start()
     {
         idleText = "INSTRUCTED LOOK TASK\n" +
-                   "Press " + startKey.ToString().ToUpperInvariant() + " to start.\n" +
+                   "Press " + StartPrompt + " to start.\n" +
                    "Turn your head to the object with the orange ring\n" +
                    "and keep looking until the ring moves.";
         SetStatus(idleText);
@@ -90,11 +94,25 @@ public class InstructedTargetTask : MonoBehaviour
     private void Update()
     {
         Keyboard kb = Keyboard.current;
-        if (kb != null && kb[startKey].wasPressedThisFrame)
-        {
-            if (IsRunning) Abort();
-            else StartTask();
-        }
+        bool pressed = kb != null && kb[startKey].wasPressedThisFrame;
+        if (controllerControls && controllerStartAction != null && controllerStartAction.WasPressedThisFrame())
+            pressed = true;
+        if (!pressed) return;
+        if (IsRunning) Abort();
+        else StartTask();
+    }
+
+    private string StartPrompt => controllerControls
+        ? startKey.ToString().ToUpperInvariant() + " or B (right controller)"
+        : startKey.ToString().ToUpperInvariant();
+
+    private void OnEnable()
+    {
+        if (!controllerControls) return;
+        // Bound by usage: works with OpenXR controllers and the XR Interaction Simulator.
+        controllerStartAction ??= new InputAction("Start / Abort Task", InputActionType.Button,
+            "<XRController>{RightHand}/secondaryButton");
+        controllerStartAction.Enable();
     }
 
     private void LateUpdate()
@@ -106,11 +124,16 @@ public class InstructedTargetTask : MonoBehaviour
         PlaceRing(cued, CurrentTarget != null ? cueColour : fixationColour);
     }
 
-    private void OnDisable() => Abort();
+    private void OnDisable()
+    {
+        Abort();
+        controllerStartAction?.Disable();
+    }
 
     private void OnDestroy()
     {
         if (cueMaterial != null) Destroy(cueMaterial);
+        controllerStartAction?.Dispose();
     }
 
     // ---------------- control ----------------
@@ -239,7 +262,7 @@ public class InstructedTargetTask : MonoBehaviour
         if (!aborted)
             SessionLogger.LogEvent("task_end:accuracy=" + OverallAccuracy.ToString("F3", CultureInfo.InvariantCulture));
         Debug.Log("[Task] " + summary.Replace("\n", " | "));
-        SetStatus(summary + "\n\nPress " + startKey.ToString().ToUpperInvariant() + " to run again.");
+        SetStatus(summary + "\n\nPress " + StartPrompt + " to run again.");
 
         if (startedRecording && SessionLogger.Instance != null)
         {

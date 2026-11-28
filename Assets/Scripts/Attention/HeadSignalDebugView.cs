@@ -16,6 +16,8 @@ public class HeadSignalDebugView : MonoBehaviour
 {
     public bool showOnStart = true;
     public Key toggleKey = Key.G;
+    [Tooltip("Left secondary button (Y on Quest) also shows / hides the view.")]
+    public bool controllerControls = true;
 
     [Header("Parts")]
     public bool showConeRing = true;
@@ -65,10 +67,26 @@ public class HeadSignalDebugView : MonoBehaviour
 
     private void Start() => Visible = showOnStart;
 
-    private void OnDisable() => ClearAll();
+    private InputAction controllerToggleAction;
+
+    private void OnEnable()
+    {
+        if (!controllerControls) return;
+        // Bound by usage: works with OpenXR controllers and the XR Interaction Simulator.
+        controllerToggleAction ??= new InputAction("Toggle Head Signal View", InputActionType.Button,
+            "<XRController>{LeftHand}/secondaryButton");
+        controllerToggleAction.Enable();
+    }
+
+    private void OnDisable()
+    {
+        ClearAll();
+        controllerToggleAction?.Disable();
+    }
 
     private void OnDestroy()
     {
+        controllerToggleAction?.Dispose();
         ClearAll();
         foreach (Overlay o in overlays.Values)
             if (o.Readout != null) Destroy(o.Readout.gameObject);
@@ -78,7 +96,10 @@ public class HeadSignalDebugView : MonoBehaviour
     private void Update()
     {
         Keyboard kb = Keyboard.current;
-        if (kb != null && kb[toggleKey].wasPressedThisFrame) Visible = !Visible;
+        bool pressed = kb != null && kb[toggleKey].wasPressedThisFrame;
+        if (controllerControls && controllerToggleAction != null && controllerToggleAction.WasPressedThisFrame())
+            pressed = true;
+        if (pressed) Visible = !Visible;
     }
 
     private void LateUpdate()

@@ -72,6 +72,8 @@ This is a complete Unity 6 project — clone/open the repo folder in Unity Hub, 
 - **Right primary (A on Quest)** — start a recording when none is running.
 - **Left primary (X on Quest)** — end the current recording; `frames.csv` and `session.json` are closed.
 - **Right trigger** — end gameplay (stops Play in the editor, quits a build). An open recording is closed first.
+- **Right secondary (B on Quest)** — start / abort the instructed-look task (same as **T**).
+- **Left secondary (Y on Quest)** — show / hide the head-signal view (same as **G**).
 - Keyboard **L** still toggles recording. If *Record On Play* is enabled on the Session Logger, a recording starts automatically — press left X first, then right A to start the next one.
 
 ### Things to do to test
@@ -147,8 +149,8 @@ Rebuild the two `HS_` scenes with **Tools ▸ Head Pose ▸ Build Milestone 2 Te
 
 | Key | Action |
 | --- | --- |
-| **T** | Start / abort the instructed-look task |
-| **G** | Show / hide the head-signal view (cone ring, tint, H readouts) |
+| **T** (or **B**) | Start / abort the instructed-look task |
+| **G** (or **Y**) | Show / hide the head-signal view (cone ring, tint, H readouts) |
 | **U** | Show / hide the HUD (it can cover low targets) |
 | **L** | Start / stop a recording |
 | Right mouse + move, WASD/QE | Look and move with the XR Interaction Simulator (no headset) |

@@ -53,6 +53,13 @@ Input System 1.20 (active input handling: Input System only).
 
 Newest first. One entry per change set; reference the commit when there is one.
 
+### 2026-11-28 — Controller buttons for the task and head-signal view
+- `Scripts/Attention/InstructedTargetTask.cs`: right secondary (B) starts / aborts the task, like T; the board
+  prompt says "T or B (right controller)".
+- `Scripts/Attention/HeadSignalDebugView.cs`: left secondary (Y) shows / hides the view, like G.
+- Both bound by usage (`<XRController>{RightHand|LeftHand}/secondaryButton`), on by default via *Controller Controls*.
+- Verified: compiles; edit- and play-mode tests pass (Unity 6000.6.2f1, Windows). **Buttons not yet tested on the Quest 2.**
+
 ### 2026-11-28 — Recordings now saved to D:\Unity\SessionLogs
 - `Scripts/SessionLogger.cs`: added *Editor Log Root* (default `D:\Unity\SessionLogs`), used by `RootFolder()` and
   therefore by `LogRootFolder`, the log viewer and the checker. Builds still use `persistentDataPath/SessionLogs`.
