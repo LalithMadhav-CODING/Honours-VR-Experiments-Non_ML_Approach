@@ -35,7 +35,7 @@ then add a dated entry to the top of the change log.
 
 **Known issues / to do**
 - XR Interaction Simulator has no XR tracking origin, so the camera height is the authored Camera Offset
-  (1.6 m in the `HS_` scenes, 1.0 m in `HeadPoseTest`); on the headset, floor tracking sets the real height.
+  (1.6 m in all three scenes). On the headset `EyeHeightCalibration` moves the eyes to 1.6 m.
 - Debug readouts of very close targets (5° pair) overlap; acceptable for a debug view.
 - `productName` / `companyName` are still the URP template defaults.
 - `TutorialInfo/` holds the template's readme inspector, now used for the project guide (`Readme.asset`); `SampleScene` removed 2026-11-28.
@@ -52,6 +52,31 @@ Input System 1.20 (active input handling: Input System only).
 ## Change log
 
 Newest first. One entry per change set; reference the commit when there is one.
+
+### 2026-11-28 — Milestone 2 headset run (Quest 2) and fixes from it
+Run by the user on the Quest 2 over Link; all controls, the camera fix, the arrow and the recordings worked.
+Three recordings (`D:\Unity\SessionLogs\P00`), all pass `check_session_log.py`; HS scenes 71.8 Hz, no dropped
+frame numbers. Head-only (E1) results, single participant P00:
+
+| Scene | Trials | Accuracy (scored frames) | Median time to target |
+| --- | --- | --- | --- |
+| HS_AngularGrid | 32 | 92 % (≈ 98 % without the first U25 / D25 trials) | 0.46 s |
+| HS_Spacing | 12 | 100 % | 0.72 s (10° pair ≈ 2 s) |
+| HeadPoseTest | 10 | 93 % (BACK 50 % / 82 %: 3 s cue too short for 180°) | 0.59 s |
+
+- Pair competition while looking at a pair (both H > 0): 5° 97 %, 10° 95 %, 15° 60 %, 20° 39 %, 30° 1 % —
+  instructed aiming still picks the right one even at 5°; free viewing is ambiguous below ~15–20° (for S/M/B).
+- H of the head target vs head speed: ≈ 0.9 below 10 °/s, 0.6 at 60–120 °/s, 0.3–0.46 above 120 °/s.
+- FAR never selected; PEEK selected when looked at; BEHIND selected in 9 frames (0.1 %) because of eye height.
+
+Problems found and fixed (not re-run on the headset):
+- Eye height was 1.08–1.22 m in the HS scenes (scenes assume 1.6 m), so targets sat ~9° high and BEHIND showed
+  under NEAR. New `Scripts/EyeHeightCalibration.cs` (added by `HeadPoseBootstrap`): once a headset is tracked
+  (after 0.5 s), and again at each task start, moves the XR Origin so the eyes are at 1.6 m. Logs
+  `eye_height_calibrated:head=…,shift=…`. Does nothing without a tracked headset (tests, simulator).
+- `HeadPoseTest` XR Origin was raised to y = 1 m (head at 2.3 m): now 0; Camera Offset 1.6 m like the HS scenes
+  (the earlier "1.0 m Camera Offset" note was wrong — it was the origin).
+- `HeadPoseTest` task: hold 6 s, settle 2.5 s (BACK is 180° away), also in the scene builder / setup.
 
 ### 2026-11-28 — Task direction arrow; longer cues in HS_Spacing
 - `InstructedTargetTask`: head-locked orange chevron (drawn on top, 1.5 m ahead, ~11° off-centre towards the cue)

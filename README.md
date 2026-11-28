@@ -27,7 +27,7 @@ It estimates the likely attended object; it does not measure eye gaze.
 | --- | --- | --- |
 | 1 | Head-pose acquisition, head-locked HUD, test room | Code done — on-headset checklist below to be ticked |
 | 1b | Per-frame CSV logger (shared schema) | Code done — optional, off by default; see `CURRENT_STATE.md` |
-| 2 | Head signal `H` — attention cone, angular velocity, dwell | Done in simulator + automated tests (branch `milestone-2-head-signal`); headset check pending |
+| 2 | Head signal `H` — attention cone, angular velocity, dwell | Done — verified on the Quest 2 (2026-11-28; results in `CURRENT_STATE.md`); eye-height / HeadPoseTest fixes from that run not re-run on the headset |
 | 3 | Saliency `S` and motion `M` | — |
 | 4 | Behaviour `B`, fusion, smoothing, hysteresis | — |
 | 5 | Validation against Quest Pro gaze | — |
@@ -66,7 +66,7 @@ This is a complete Unity 6 project — clone/open the repo folder in Unity Hub, 
 4. Connect the Quest 2 by USB 3, accept the data-access prompt, and start Quest Link from inside the headset. Wait until you see the Link home environment, **then** press **Play** in Unity.
    - Set your floor height in the headset's boundary setup; the scene uses a floor-level tracking origin.
    - Face the direction you want to be "forward" and recenter in the headset (hold the Meta button) so FIXED BOX is in front of you.
-5. The scene contains a soft sage floor, a stationary **FIXED BOX** straight ahead, targets **LEFT** and **RIGHT** (90°), **BACK** (180°), **UP** and **DOWN** (about 45°), a Test Tasks Board to the front-left and the head-locked info panel. Positions assume a standing eye height of about 1.6 m.
+5. The scene contains a soft sage floor, a stationary **FIXED BOX** straight ahead, targets **LEFT** and **RIGHT** (90°), **BACK** (180°), **UP** and **DOWN** (about 45°), a Test Tasks Board to the front-left and the head-locked info panel. Positions are laid out for an eye height of 1.6 m; once the headset is tracking, the eyes are moved to that height (seated or standing — `EyeHeightCalibration`), so POS y reads about 1.6.
 
 ### Controller controls
 
@@ -79,7 +79,7 @@ This is a complete Unity 6 project — clone/open the repo folder in Unity Hub, 
 
 ### Things to do to test
 
-1. Stand at the centre and look straight at **FIXED BOX**. POS y should be about your eye height, YAW near 0, FWD near (0, 0, 1).
+1. Stand at the centre and look straight at **FIXED BOX**. POS y should be about 1.6 (eye height is calibrated), YAW near 0, FWD near (0, 0, 1).
 2. Turn left until **LEFT** is centred. YAW should be about -90 and FWD x about -1.
 3. Turn right until **RIGHT** is centred. YAW should be about +90 and FWD x about +1.
 4. Look at **UP**, then **DOWN**. PITCH is **negative looking up** and positive looking down (Unity convention); FWD y has the opposite sign.

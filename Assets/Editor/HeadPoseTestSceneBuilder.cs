@@ -51,7 +51,8 @@ public static class HeadPoseTestSceneBuilder
         bootstrap.AddComponent<HeadPoseBootstrap>();
         new GameObject("Head Pose HUD").AddComponent<HeadPoseHud>();
         new GameObject("Session Logger").AddComponent<SessionLogger>(); // records only when L is pressed in Play
-        HeadSignalSceneBuilder.CreateHeadSignalRig(HeadSignalSceneBuilder.RoomBoardPosition, "FIXED BOX", 2);
+        HeadSignalSceneBuilder.CreateHeadSignalRig(HeadSignalSceneBuilder.RoomBoardPosition, "FIXED BOX", 2,
+                holdSeconds: 6f, settleSeconds: 2.5f); // BACK is 180° away
 
         EditorSceneManager.SaveScene(scene, ScenePath);
         AddToBuildSettings();

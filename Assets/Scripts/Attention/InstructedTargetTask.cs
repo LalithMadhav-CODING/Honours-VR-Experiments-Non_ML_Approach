@@ -188,6 +188,7 @@ public class InstructedTargetTask : MonoBehaviour
         results.Clear();
         OverallAccuracy = 0f;
         EnsureRing();
+        EyeHeightCalibration.Recalibrate(); // participant may have sat down / stood up since Play
 
         SessionLogger logger = SessionLogger.Instance;
         startedRecording = false;

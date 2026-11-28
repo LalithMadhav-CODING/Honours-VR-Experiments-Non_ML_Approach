@@ -171,7 +171,8 @@ public static class HeadPoseSceneSetup
 
         if (!Has<HeadSignal>(scene))
         {
-            GameObject rig = HeadSignalSceneBuilder.CreateHeadSignalRig(HeadSignalSceneBuilder.RoomBoardPosition, "FIXED BOX", 2);
+            GameObject rig = HeadSignalSceneBuilder.CreateHeadSignalRig(HeadSignalSceneBuilder.RoomBoardPosition, "FIXED BOX", 2,
+                holdSeconds: 6f, settleSeconds: 2.5f); // BACK is 180° away
             SceneManager.MoveGameObjectToScene(rig, scene);
             changed = true;
         }

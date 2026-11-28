@@ -23,7 +23,7 @@ MonoBehaviour:
     linkText: 
     url: 
   - heading: "How a scene runs"
-    text: "On Play:\n• The headset drives Main Camera (XR Origin ▸ Camera Offset ▸ Main Camera, Tracked Pose Driver).\n• The head-locked HUD (below your line of sight) shows position, pitch / yaw / roll, forward, quaternion and the current HEAD TARGET at 10 Hz.\n• Head Signal scores every object with an AttentionTarget each frame: angle from head forward minus its angular size, a 15° cone, 10 m range, occlusion, head-speed weighting and dwell. The best one is the head target (green in the debug view; amber = also in the cone).\n• Session Logger writes one CSV row per frame while a recording is running. HeadPoseTest: 30 Hz and Record On Play are on, so a recording starts with Play. HS_ scenes: logging is Off until you pick a rate on the Session Logger.\n• The status board runs the instructed-look task when you press T or B."
+    text: "On Play:\n• The headset drives Main Camera (XR Origin ▸ Camera Offset ▸ Main Camera, Tracked Pose Driver).\n• The head-locked HUD (below your line of sight) shows position, pitch / yaw / roll, forward, quaternion and the current HEAD TARGET at 10 Hz.\n• Head Signal scores every object with an AttentionTarget each frame: angle from head forward minus its angular size, a 15° cone, 10 m range, occlusion, head-speed weighting and dwell. The best one is the head target (green in the debug view; amber = also in the cone).\n• Session Logger writes one CSV row per frame while a recording is running. HeadPoseTest: 30 Hz and Record On Play are on, so a recording starts with Play. HS_ scenes: logging is Off until you pick a rate on the Session Logger.\n• Eye height: about 0.5 s after the headset starts tracking (and at each task start) the eyes are moved to 1.6 m, the height the scenes are laid out for, so seated and standing participants see targets at the same angles.\n• The status board runs the instructed-look task when you press T or B."
     linkText: 
     url: 
   - heading: "Scenes"
@@ -35,7 +35,7 @@ MonoBehaviour:
     linkText: 
     url: 
   - heading: "Tasks — Milestone 1: head pose (HeadPoseTest)"
-    text: "1. Look at FIXED BOX: POS y ≈ eye height, YAW ≈ 0, FWD ≈ (0, 0, 1).\n2. Turn to LEFT / RIGHT: YAW ≈ −90 / +90, FWD x ≈ −1 / +1.\n3. Look at UP, then DOWN: PITCH is negative looking up, positive looking down.\n4. Tilt your head: ROLL positive tilting left; YAW stays put.\n5. Step towards / away from FIXED BOX: POS z rises and falls.\n6. Hold still 5 s: numbers stay steady (no drift).\nTick the acceptance checklist in README.md."
+    text: "1. Look at FIXED BOX: POS y ≈ 1.6 (eye height is calibrated), YAW ≈ 0, FWD ≈ (0, 0, 1).\n2. Turn to LEFT / RIGHT: YAW ≈ −90 / +90, FWD x ≈ −1 / +1.\n3. Look at UP, then DOWN: PITCH is negative looking up, positive looking down.\n4. Tilt your head: ROLL positive tilting left; YAW stays put.\n5. Step towards / away from FIXED BOX: POS z rises and falls.\n6. Hold still 5 s: numbers stay steady (no drift).\nTick the acceptance checklist in README.md."
     linkText: 
     url: 
   - heading: "Tasks — Milestone 1b: logging"
