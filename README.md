@@ -161,7 +161,9 @@ the cone amber. Objects near the cone show `H`, angle and dwell. Switch it off (
 on *Head Signal Debug View*) for real participant sessions.
 
 **Instructed-look task (T):** an orange ring cues one target at a time (3 s each, 2 rounds, random order).
-Between cues a blue ring marks the centre target. The status board then shows the score: how often the head
+Between cues a blue ring marks the centre target. When the cue is more than 20° from where you are looking, a
+head-locked **orange arrow** near the centre of view points towards it. `HS_Spacing` holds each cue for 6 s and scores
+after 2.5 s (its stations surround you); the other scenes use 3 s / 1 s. The status board then shows the score: how often the head
 target matched the cued target after a 1 s settle, per target, and the median time to reach it. With logging
 not *Off*, the task records itself. `trial_id`, `instructed_target` and the events `task_start`, `rest_on`,
 `cue_on:<id>`, `cue_off:<id>` and `task_end:accuracy=…` go into the log.
@@ -181,7 +183,7 @@ speed smoothing, minimum H, report as estimate.
 **Window ▸ General ▸ Test Runner** in Unity, or headless with Unity closed:
 
 ```
-Tools/run_unity_tests.sh            # 34 edit-mode + 5 play-mode tests
+Tools/run_unity_tests.sh            # 34 edit-mode + 6 play-mode tests
 ```
 
 Edit-mode tests cover the maths, HeadSignal behaviour (cone, size, occlusion, range, head speed, dwell,

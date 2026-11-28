@@ -171,7 +171,8 @@ public static class HeadSignalSceneBuilder
         CreateInfoBoard(AtAngle(30f, 28f, 3.2f), 1.9f, 0.55f,
             "SPACING  -  pairs 30/20/15/10/5° apart, turn to each station\n" +
             "Behind-left: occlusion and range.\n" + ControlHints.Both);
-        CreateHeadSignalRig(AtAngle(-30f, 22f, 3.0f), "", repeats: 1);
+        // Stations surround the viewer (up to 180° away), so allow time to find each cue.
+        CreateHeadSignalRig(AtAngle(-30f, 22f, 3.0f), "", repeats: 1, holdSeconds: 6f, settleSeconds: 2.5f);
         Save(scene, SpacingScenePath);
     }
 
@@ -181,7 +182,8 @@ public static class HeadSignalSceneBuilder
     /// "Head Signal" object: HeadSignal, its debug view and an instructed
     /// target task whose status board sits at boardPosition (facing the eye).
     /// </summary>
-    public static GameObject CreateHeadSignalRig(Vector3 boardPosition, string fixationId, int repeats)
+    public static GameObject CreateHeadSignalRig(Vector3 boardPosition, string fixationId, int repeats,
+        float holdSeconds = 3f, float settleSeconds = 1f)
     {
         var go = new GameObject("Head Signal");
         go.AddComponent<HeadSignal>();
@@ -189,6 +191,8 @@ public static class HeadSignalSceneBuilder
         InstructedTargetTask task = go.AddComponent<InstructedTargetTask>();
         task.fixationTargetId = fixationId;
         task.repeats = repeats;
+        task.holdSeconds = holdSeconds;
+        task.settleSeconds = settleSeconds;
 
         GameObject board = CreateInfoBoard(boardPosition, 1.25f, 0.85f, "", go.transform);
         board.name = "Task Status Board";

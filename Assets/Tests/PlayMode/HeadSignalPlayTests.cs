@@ -211,6 +211,35 @@ public class HeadSignalPlayTests
     }
 
     [UnityTest]
+    public IEnumerator Spacing_ArrowPointsToAnOffscreenCue_AndHidesWhenLookingAtIt()
+    {
+        yield return Load("HS_Spacing");
+        Transform head = TakeOverCamera();
+        InstructedTargetTask task = Object.FindAnyObjectByType<InstructedTargetTask>();
+        Assert.Greater(task.holdSeconds, 3f, "spacing cues are held longer (targets surround the viewer)");
+        SessionLogger.Instance.loggingRate = SessionLogger.LogRate.Off;
+        task.restSeconds = 0.05f;
+        task.StartTask();
+        while (task.CurrentTarget == null) yield return null;
+        AttentionTarget cued = task.CurrentTarget;
+
+        // Look the opposite way: the arrow appears, on the side of the target.
+        Aim(head, head.position - (cued.AimPoint - head.position));
+        yield return null;
+        yield return null;
+        Assert.IsTrue(task.ArrowVisible, "arrow shows when the cue is behind");
+
+        // Look at the cue: the arrow goes away.
+        Aim(head, cued.AimPoint);
+        yield return null;
+        yield return null;
+        Assert.IsFalse(task.ArrowVisible, "arrow hides when the cue is in view");
+        task.Abort();
+        Assert.IsFalse(task.ArrowVisible, "arrow hides when the task ends");
+        AssertNoExceptions();
+    }
+
+    [UnityTest]
     public IEnumerator Spacing_RunsAndRespectsOcclusion()
     {
         yield return Load("HS_Spacing");

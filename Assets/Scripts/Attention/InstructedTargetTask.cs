@@ -50,6 +50,10 @@ public class InstructedTargetTask : MonoBehaviour
     [Tooltip("World-space text showing instructions, progress and results.")]
     public TextMesh statusText;
     public Color cueColour = new Color(1f, 0.55f, 0.15f);
+    [Tooltip("Head-locked arrow that points to the cued ring while it is away from where you are looking.")]
+    public bool showDirectionArrow = true;
+    [Tooltip("The arrow appears when the cued target is more than this many degrees from head forward.")]
+    public float arrowShowAngle = 20f;
     public Color fixationColour = new Color(0.55f, 0.75f, 1f);
 
     /// <summary>Per-trial outcome.</summary>
@@ -78,6 +82,8 @@ public class InstructedTargetTask : MonoBehaviour
     private Coroutine routine;
     private LineRenderer cueRing;
     private Material cueMaterial;
+    private LineRenderer arrow;
+    private Material arrowMaterial;
     private bool startedRecording;
     private string idleText;
     private InputAction controllerStartAction;
@@ -121,8 +127,14 @@ public class InstructedTargetTask : MonoBehaviour
         AttentionTarget cued = CurrentTarget != null ? CurrentTarget : CurrentFixation;
         if (cueRing == null) return;
         cueRing.enabled = cued != null;
-        if (cued == null) return;
-        PlaceRing(cued, CurrentTarget != null ? cueColour : fixationColour);
+        if (cued == null)
+        {
+            if (arrow != null) arrow.enabled = false;
+            return;
+        }
+        Color colour = CurrentTarget != null ? cueColour : fixationColour;
+        PlaceRing(cued, colour);
+        PlaceArrow(cued, colour);
     }
 
     private void OnDisable()
@@ -134,6 +146,7 @@ public class InstructedTargetTask : MonoBehaviour
     private void OnDestroy()
     {
         if (cueMaterial != null) Destroy(cueMaterial);
+        if (arrowMaterial != null) Destroy(arrowMaterial);
         controllerStartAction?.Dispose();
     }
 
@@ -214,7 +227,7 @@ public class InstructedTargetTask : MonoBehaviour
             SessionLogger.SetTrial(trialId, taskName);
             SessionLogger.SetInstructedTarget(target.Id);
             SessionLogger.LogEvent("cue_on:" + target.Id);
-            SetStatus(string.Format(CultureInfo.InvariantCulture, "Trial {0}/{1}\nLook at the orange ring", i + 1, order.Count));
+            SetStatus(string.Format(CultureInfo.InvariantCulture, "Trial {0}/{1}\nLook at the orange ring\n(follow the orange arrow)", i + 1, order.Count));
 
             var result = new TrialResult { TrialId = trialId, TargetId = target.Id };
             float start = Time.unscaledTime;
@@ -254,6 +267,7 @@ public class InstructedTargetTask : MonoBehaviour
         CurrentTarget = null;
         CurrentFixation = null;
         if (cueRing != null) cueRing.enabled = false;
+        if (arrow != null) arrow.enabled = false;
         SessionLogger.SetTrial("", taskName);
         SessionLogger.SetInstructedTarget("");
 
@@ -343,9 +357,7 @@ public class InstructedTargetTask : MonoBehaviour
 
     private void PlaceRing(AttentionTarget target, Color colour)
     {
-        Transform head = HeadSignal.Instance != null && HeadSignal.Instance.head != null
-            ? HeadSignal.Instance.head
-            : Camera.main != null ? Camera.main.transform : null;
+        Transform head = Head();
         Vector3 centre = target.AimPoint;
         Transform t = cueRing.transform;
         t.position = centre;
@@ -360,5 +372,68 @@ public class InstructedTargetTask : MonoBehaviour
         t.localScale = new Vector3(radius, radius, 1f);
         cueRing.widthMultiplier = 0.015f + 0.004f * Mathf.Sin(Time.unscaledTime * 6f); // gentle pulse
         cueMaterial.SetColor("_Color", colour);
+    }
+
+    private static Transform Head() =>
+        HeadSignal.Instance != null && HeadSignal.Instance.head != null
+            ? HeadSignal.Instance.head
+            : Camera.main != null ? Camera.main.transform : null;
+
+    /// <summary>True while the arrow is showing (tests).</summary>
+    public bool ArrowVisible => arrow != null && arrow.enabled;
+
+    // Head-locked chevron, slightly off-centre on the side of the cued target,
+    // pointing towards it. Drawn on top so walls and targets never hide it.
+    private void PlaceArrow(AttentionTarget target, Color colour)
+    {
+        Transform head = Head();
+        if (!showDirectionArrow || head == null)
+        {
+            if (arrow != null) arrow.enabled = false;
+            return;
+        }
+
+        Vector3 toTarget = target.AimPoint - head.position;
+        float angle = Vector3.Angle(head.forward, toTarget);
+        if (angle <= arrowShowAngle)
+        {
+            if (arrow != null) arrow.enabled = false;
+            return;
+        }
+
+        if (arrow == null)
+        {
+            var go = new GameObject("Task Direction Arrow");
+            go.transform.SetParent(transform, false);
+            arrow = go.AddComponent<LineRenderer>();
+            arrow.useWorldSpace = true;
+            arrow.positionCount = 3;
+            arrow.numCapVertices = 2;
+            arrow.numCornerVertices = 2;
+            arrow.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+            arrow.receiveShadows = false;
+            arrowMaterial = HeadPoseText.CreateMaterial(colour, true, 4002); // above the HUD
+            arrow.sharedMaterial = arrowMaterial;
+        }
+
+        // Direction to the target in the head's view plane; straight behind -> turn right.
+        Vector3 local = head.InverseTransformDirection(toTarget);
+        Vector2 dir = new Vector2(local.x, local.y);
+        dir = dir.sqrMagnitude < 1e-6f ? Vector2.right : dir.normalized;
+
+        const float distance = 1.5f;   // metres ahead of the eyes
+        const float offset = 0.30f;    // from view centre, towards the target (~11°)
+        const float size = 0.09f;      // chevron arm length
+        Vector3 right = head.right, up = head.up;
+        Vector3 along = (right * dir.x + up * dir.y).normalized;
+        Vector3 side = Vector3.Cross(head.forward, along).normalized;
+        Vector3 tip = head.position + head.forward * distance + along * (offset + size);
+        Vector3 back = tip - along * size;
+        arrow.SetPosition(0, back + side * size * 0.8f);
+        arrow.SetPosition(1, tip);
+        arrow.SetPosition(2, back - side * size * 0.8f);
+        arrow.widthMultiplier = 0.018f + 0.004f * Mathf.Sin(Time.unscaledTime * 6f);
+        arrowMaterial.SetColor("_Color", colour);
+        arrow.enabled = true;
     }
 }

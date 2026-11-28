@@ -3919,8 +3919,8 @@ MonoBehaviour:
   taskName: instructed_look
   startKey: 34
   repeats: 1
-  holdSeconds: 3
-  settleSeconds: 1
+  holdSeconds: 6
+  settleSeconds: 2.5
   restSeconds: 1.5
   fixationTargetId: 
   randomSeed: 0

@@ -53,6 +53,14 @@ Input System 1.20 (active input handling: Input System only).
 
 Newest first. One entry per change set; reference the commit when there is one.
 
+### 2026-11-28 — Task direction arrow; longer cues in HS_Spacing
+- `InstructedTargetTask`: head-locked orange chevron (drawn on top, 1.5 m ahead, ~11° off-centre towards the cue)
+  while the cued target is > `arrowShowAngle` (20°) from head forward; hidden otherwise and when the task ends.
+  Options: *Show Direction Arrow*, *Arrow Show Angle*. Cue text adds "follow the orange arrow".
+- `HS_Spacing` task: hold 6 s, settle 2.5 s (was 3 s / 1 s) — its stations surround the viewer. Builder takes
+  `holdSeconds` / `settleSeconds`.
+- New play-mode test: arrow shows for a cue behind the viewer, hides when looking at it and when the task ends.
+
 ### 2026-11-28 — A toggles recording; X freed
 - `Scripts/SessionLogger.cs`: right primary (A) now starts **and** stops a recording, like L. The left-primary (X)
   stop binding is removed; X is unassigned.

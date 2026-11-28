@@ -43,7 +43,7 @@ MonoBehaviour:
     linkText: 
     url: 
   - heading: "Tasks — Milestone 2: head signal H"
-    text: "1. HS_AngularGrid: look at each sphere — it turns green and the HUD HEAD TARGET line names it.\n2. Turn your head quickly: H drops, then recovers when you stop.\n3. Press B (or T) and follow the orange ring (3 s per target, 2 rounds; a blue ring marks the centre between cues). The board shows accuracy per target and time to reach it.\n4. HS_Spacing: the 5° pair competes (both amber / green). BEHIND is never selected; FAR never turns green.\n5. Same checks in HeadPoseTest with the six room objects. Switch the debug view off (Y / G) for participant sessions."
+    text: "1. HS_AngularGrid: look at each sphere — it turns green and the HUD HEAD TARGET line names it.\n2. Turn your head quickly: H drops, then recovers when you stop.\n3. Press B (or T) and follow the orange ring (3 s per target, 2 rounds; a blue ring marks the centre between cues). If the ring is out of view, an orange arrow near the centre of view points to it. The board shows accuracy per target and time to reach it.\n4. HS_Spacing: run the task too — cues can be behind you, so each is held 6 s (scored after 2.5 s); follow the arrow. The 5° pair competes (both amber / green). BEHIND is never selected; FAR never turns green.\n5. Same checks in HeadPoseTest with the six room objects. Switch the debug view off (Y / G) for participant sessions."
     linkText: 
     url: 
   - heading: "Where data is stored"
