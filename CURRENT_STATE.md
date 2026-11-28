@@ -6,14 +6,14 @@ then add a dated entry to the top of the change log.
 
 ---
 
-## Snapshot (as of 2026-11-27)
+## Snapshot (as of 2026-11-28)
 
-**Active milestone:** 1b — per-frame CSV logger (not started).
+**Active milestone:** 1b — per-frame CSV logger (code done, to be verified in Unity); next: Milestone 2.
 
 | # | Milestone | State |
 | --- | --- | --- |
 | 1 | Head-pose acquisition, head-locked HUD, test room | Code reviewed; HUD text bug fixed (2026-11-27). **On-headset checklist not yet run.** |
-| 1b | Per-frame CSV logger (shared schema, `PLAN.md` §4) | Not started |
+| 1b | Per-frame CSV logger (shared schema, `PLAN.md` §4) | `SessionLogger` written, compiles; **not yet run in Unity** |
 | 2 | Head signal `H` | Not started |
 | 3 | Saliency `S`, motion `M` | Not started |
 | 4 | Behaviour `B`, fusion | Not started |
@@ -34,13 +34,10 @@ then add a dated entry to the top of the change log.
 
 **Known issues / to do**
 - `productName` / `companyName` are still the URP template defaults.
-- `SampleScene` is in Build Settings; `TutorialInfo/` and `Readme.asset` are template leftovers.
+- `TutorialInfo/` and `Readme.asset` are template leftovers (`SampleScene` removed 2026-11-28).
 - Android / standalone-Quest XR not configured (Link only).
-- Pose is only logged to the Console once per second — no data file yet.
-- For the 1b logger (found in the Milestone 1 review): `HeadPoseTracker` samples in
-  `Update()`, racing the Tracked Pose Driver (can read last frame's pose) — sample in
-  `LateUpdate`/`onBeforeRender`; Console log uses the system locale for decimals — write
-  invariant culture; it uses `Time.time` — use a real-time clock for EEG sync.
+- `HeadPoseTracker`'s Console log still uses `Update()`, `Time.time` and the system locale — it is
+  debug output only; `SessionLogger` is the data source (LateUpdate, invariant culture, wall clock).
 
 **Environment**
 Unity 6000.6.2f1 · URP 17.6 · OpenXR 1.19 · XR Interaction Toolkit 3.7 · Meta OpenXR 2.7 ·
@@ -52,11 +49,39 @@ Input System 1.20 (active input handling: Input System only).
 
 Newest first. One entry per change set; reference the commit when there is one.
 
+### 2026-11-28 — Milestone 1b: per-frame session logger (optional)
+- `Scripts/SessionLogger.cs`: one CSV row per frame in the `PLAN.md` §4 schema (48 base columns),
+  plus `session.json` metadata. Nothing is written until a recording is started: press **L** in Play
+  (or tick *Record On Play*). HUD title shows `REC mm:ss`.
+- *Session Logger* inspector: **Logging Rate** dropdown (Off / **Every frame** (default) / 10–120 Hz; a fixed
+  rate writes at most one row per frame, plus every frame with an event; angular velocity still uses every
+  frame) and **Target Frame Rate** (Device default / 60 / **72** (default) / 80 / 90 / 120 Hz). Headset: requested
+  through Meta Quest Display Utilities (enabled for Windows by the setup script; falls back to a warning to set it
+  in the Meta Quest Link app). No headset: caps the editor frame rate with VSync off, restored on exit.
+- Output: `SessionLogs/<participant>/<participant>_<session>_<yyyyMMdd-HHmmss>/{frames.csv, session.json}`
+  next to `Assets/` in the editor, `persistentDataPath/SessionLogs/` on device. `SessionLogs/` is git-ignored.
+- Samples in `LateUpdate` at execution order 10000; invariant culture; `t_unix_ms` from a stopwatch
+  anchored to UTC at start (monotonic); head pose world space; angular velocity deg/s, world axes;
+  controllers = Input System grip pose converted to world space.
+- Static API for later milestones: `SetTrial`, `SetInstructedTarget`, `SetEstimate`, `LogEvent`,
+  and `RegisterColumns(ISessionLogColumns)` for per-object estimator columns (`Scripts/SessionLogColumns.cs`).
+  Gaze columns are written blank until Milestone 5.
+- `Editor/HeadPoseSimulatorSetup.cs` renamed `HeadPoseSceneSetup.cs` (menu: Tools ▸ Head Pose ▸ Update Test Scene);
+  it now also adds the *Session Logger* object to `HeadPoseTest`. Scene builder adds it too.
+- **Tools ▸ Head Pose ▸ Session Logs** (`Editor/SessionLogWindow.cs`, `Editor/SessionLogCheck.cs`): lists every
+  recording by participant, newest first, with OK / issues status; details pane shows metadata, the same
+  checks as the Python script, events, and buttons for Show in folder / Open CSV / Copy Python command.
+  Refreshes on focus, live while recording, and selects + checks a recording as soon as it stops.
+- `Tools/check_session_log.py`: checks a recording (columns, row count, monotonic frames/time,
+  unit quaternions, frame rate, dropped frames, controller tracking).
+- Verified: runtime + editor scripts compile (dotnet build against the project's Unity references);
+  Python and C# checkers tested on a synthetic recording (identical results). **Not yet run in Unity or on the headset.**
+
 ### 2026-11-28 — XR Interaction Simulator (test without a headset)
 - Copied the XRI 3.7.0 **XR Interaction Simulator** sample into
   `Assets/Samples/XR Interaction Toolkit/3.7.0/` (standard Package Manager location).
-- Added `Editor/HeadPoseSimulatorSetup.cs` (runs on load, and from Tools ▸ Head Pose ▸
-  Set Up XR Simulator): spawns the simulator automatically in Play mode, **editor only**;
+- Added `Editor/HeadPoseSimulatorSetup.cs` (since renamed `HeadPoseSceneSetup.cs`; runs on load, and from Tools ▸ Head Pose ▸
+  Update Test Scene): spawns the simulator automatically in Play mode, **editor only**;
   replaces the camera's legacy SpatialTracking `TrackedPoseDriver` with the Input System
   `TrackedPoseDriver` (`<XRHMD>/centerEye*`), which follows both the simulated HMD and a real headset.
 - `HeadPoseTestSceneBuilder` now adds the Input System driver too.

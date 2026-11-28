@@ -129,7 +129,9 @@ public class HeadPoseHud : MonoBehaviour
         CultureInfo c = CultureInfo.InvariantCulture; // always "1.60", never "1,60"
 
         sb.Clear();
-        sb.Append("HEAD POSE  (live)\n");
+        sb.Append("HEAD POSE  (live)");
+        AppendRecordingStatus();
+        sb.Append('\n');
         sb.AppendFormat(c, "POS   x {0:F2}   y {1:F2}   z {2:F2}\n", p.x, p.y, p.z);
         // Signed angles (-180..180) so small movements do not jump to 359.
         sb.AppendFormat(c, "PITCH {0:F1}   YAW {1:F1}   ROLL {2:F1}\n",
@@ -137,6 +139,22 @@ public class HeadPoseHud : MonoBehaviour
         sb.AppendFormat(c, "FWD   x {0:F2}   y {1:F2}   z {2:F2}\n", f.x, f.y, f.z);
         sb.AppendFormat(c, "QUAT  {0:F3}   {1:F3}   {2:F3}   {3:F3}", q.x, q.y, q.z, q.w);
         readout.text = sb.ToString();
+    }
+
+    // Fits on the title line without shrinking the text (the PITCH line is wider).
+    private void AppendRecordingStatus()
+    {
+        SessionLogger logger = SessionLogger.Instance;
+        if (logger == null || !logger.LoggingEnabled) return;
+        if (SessionLogger.IsRecording)
+        {
+            int s = (int)SessionLogger.RecordingSeconds;
+            sb.AppendFormat(CultureInfo.InvariantCulture, "   REC {0:00}:{1:00}", s / 60, s % 60);
+        }
+        else
+        {
+            sb.Append("   ").Append(logger.toggleKey.ToString().ToUpperInvariant()).Append(" = record");
+        }
     }
 
     private static float Signed(float degrees)

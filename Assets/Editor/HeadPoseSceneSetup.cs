@@ -3,32 +3,34 @@ using UnityEditor;
 using UnityEditor.SceneManagement;
 using UnityEngine;
 using UnityEngine.InputSystem;
+using UnityEngine.XR.OpenXR;
+using UnityEngine.XR.OpenXR.Features.Meta;
 using UnityEngine.SceneManagement;
 using InputSystemTrackedPoseDriver = UnityEngine.InputSystem.XR.TrackedPoseDriver;
 using LegacyTrackedPoseDriver = UnityEngine.SpatialTracking.TrackedPoseDriver;
 
 /// <summary>
-/// Lets the test scene run without a headset, using the XR Interaction
-/// Simulator (keyboard + mouse drive a simulated HMD and controllers).
-///
-/// Runs once automatically after scripts compile, and again from
-/// Tools ▸ Head Pose ▸ Set Up XR Simulator. It:
+/// Keeps the committed test scene and settings up to date without rebuilding
+/// the scene. Runs once automatically after scripts compile, and again from
+/// Tools ▸ Head Pose ▸ Update Test Scene. It:
 ///  1. Turns on "instantiate simulator automatically" (editor only) in
 ///     Project Settings ▸ XR Plug-in Management ▸ XR Interaction Toolkit.
 ///  2. Replaces the camera's legacy SpatialTracking TrackedPoseDriver with the
 ///     Input System TrackedPoseDriver. The simulator creates Input System
 ///     devices, which the legacy driver cannot see; the new driver reads both
 ///     the simulated HMD and a real headset over OpenXR.
+///  3. Adds a "Session Logger" object (Milestone 1b); it records only when L is pressed.
+///  4. Enables Meta Quest Display Utilities (Windows) so the logger can request a refresh rate.
 /// </summary>
 [InitializeOnLoad]
-public static class HeadPoseSimulatorSetup
+public static class HeadPoseSceneSetup
 {
     private const string ScenePath = "Assets/Scenes/HeadPoseTest.unity";
     private const string SettingsPath = "Assets/XRI/Settings/Resources/XRDeviceSimulatorSettings.asset";
     private const string SimulatorPrefabPath =
         "Assets/Samples/XR Interaction Toolkit/3.7.0/XR Interaction Simulator/XR Interaction Simulator.prefab";
 
-    static HeadPoseSimulatorSetup()
+    static HeadPoseSceneSetup()
     {
         EditorApplication.delayCall += () =>
         {
@@ -37,18 +39,19 @@ public static class HeadPoseSimulatorSetup
         };
     }
 
-    [MenuItem("Tools/Head Pose/Set Up XR Simulator")]
+    [MenuItem("Tools/Head Pose/Update Test Scene")]
     private static void RunFromMenu() => Run(true);
 
     private static void Run(bool verbose)
     {
         bool settingsChanged = ConfigureSimulatorSettings(verbose);
-        bool sceneChanged = UpgradeSceneCameraDriver(verbose);
+        bool sceneChanged = UpgradeScene();
+        settingsChanged |= EnableDisplayUtilities();
         if (settingsChanged || sceneChanged)
-            Debug.Log("[HeadPose] XR Simulator ready: press Play without a headset; " +
-                      "hold right mouse to look, WASD/QE to move.");
+            Debug.Log("[HeadPose] Test scene updated. Without a headset: hold right mouse to look, WASD/QE to move. " +
+                      "Logging: press L in Play to record (rate and frame rate: select 'Session Logger').");
         else if (verbose)
-            Debug.Log("[HeadPose] XR Simulator already set up.");
+            Debug.Log("[HeadPose] Test scene already up to date.");
     }
 
     private static bool ConfigureSimulatorSettings(bool verbose)
@@ -95,7 +98,18 @@ public static class HeadPoseSimulatorSetup
         return true;
     }
 
-    private static bool UpgradeSceneCameraDriver(bool verbose)
+    private static bool EnableDisplayUtilities()
+    {
+        OpenXRSettings settings = OpenXRSettings.GetSettingsForBuildTargetGroup(BuildTargetGroup.Standalone);
+        DisplayUtilitiesFeature feature = settings != null ? settings.GetFeature<DisplayUtilitiesFeature>() : null;
+        if (feature == null || feature.enabled) return false;
+        feature.enabled = true; // harmless if the runtime lacks XR_FB_display_refresh_rate: it disables itself
+        EditorUtility.SetDirty(feature);
+        AssetDatabase.SaveAssets();
+        return true;
+    }
+
+    private static bool UpgradeScene()
     {
         Scene scene = SceneManager.GetSceneByPath(ScenePath);
         bool openedHere = false;
@@ -106,6 +120,12 @@ public static class HeadPoseSimulatorSetup
             openedHere = true;
         }
 
+        if (scene.isDirty && !openedHere && NeedsUpgrade(scene))
+        {
+            Debug.LogWarning("[HeadPose] Save HeadPoseTest first, then run Tools ▸ Head Pose ▸ Update Test Scene.");
+            return false;
+        }
+
         bool changed = false;
         foreach (GameObject root in scene.GetRootGameObjects())
         {
@@ -113,11 +133,6 @@ public static class HeadPoseSimulatorSetup
             {
                 if (!cam.CompareTag("MainCamera")) continue;
                 if (cam.GetComponent<InputSystemTrackedPoseDriver>() != null) continue;
-                if (scene.isDirty && !openedHere)
-                {
-                    Debug.LogWarning("[HeadPose] Save HeadPoseTest first, then run Tools ▸ Head Pose ▸ Set Up XR Simulator.");
-                    return false;
-                }
 
                 LegacyTrackedPoseDriver legacy = cam.GetComponent<LegacyTrackedPoseDriver>();
                 if (legacy != null) Object.DestroyImmediate(legacy, true);
@@ -126,9 +141,34 @@ public static class HeadPoseSimulatorSetup
             }
         }
 
+        if (!HasLogger(scene))
+        {
+            GameObject loggerGo = new GameObject("Session Logger");
+            SceneManager.MoveGameObjectToScene(loggerGo, scene);
+            loggerGo.AddComponent<SessionLogger>();
+            changed = true;
+        }
+
         if (changed) EditorSceneManager.SaveScene(scene);
         if (openedHere) EditorSceneManager.CloseScene(scene, true);
         return changed;
+    }
+
+    private static bool HasLogger(Scene scene)
+    {
+        foreach (GameObject root in scene.GetRootGameObjects())
+            if (root.GetComponentInChildren<SessionLogger>(true) != null) return true;
+        return false;
+    }
+
+    private static bool NeedsUpgrade(Scene scene)
+    {
+        if (!HasLogger(scene)) return true;
+        foreach (GameObject root in scene.GetRootGameObjects())
+            foreach (Camera cam in root.GetComponentsInChildren<Camera>(true))
+                if (cam.CompareTag("MainCamera") && cam.GetComponent<InputSystemTrackedPoseDriver>() == null)
+                    return true;
+        return false;
     }
 
     /// <summary>

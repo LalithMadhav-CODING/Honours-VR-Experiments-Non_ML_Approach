@@ -25,7 +25,7 @@ It estimates the likely attended object; it does not measure eye gaze.
 | # | Milestone | Status |
 | --- | --- | --- |
 | 1 | Head-pose acquisition, head-locked HUD, test room | Code done — on-headset checklist below to be ticked |
-| 1b | Per-frame CSV logger (shared schema) | Next |
+| 1b | Per-frame CSV logger (shared schema) | Code done — optional, off by default; see `CURRENT_STATE.md` |
 | 2 | Head signal `H` — attention cone, angular velocity, dwell | — |
 | 3 | Saliency `S` and motion `M` | — |
 | 4 | Behaviour `B`, fusion, smoothing, hysteresis | — |

@@ -9,6 +9,9 @@
 /[Mm]emoryCaptures/
 /[Rr]ecordings/
 
+# Session logs (participant data, never commit)
+/SessionLogs/
+
 # IDE / generated project files
 .vs/
 .vscode/

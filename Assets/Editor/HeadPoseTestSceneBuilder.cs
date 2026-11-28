@@ -50,6 +50,7 @@ public static class HeadPoseTestSceneBuilder
         GameObject bootstrap = new GameObject("Head Pose Bootstrap");
         bootstrap.AddComponent<HeadPoseBootstrap>();
         new GameObject("Head Pose HUD").AddComponent<HeadPoseHud>();
+        new GameObject("Session Logger").AddComponent<SessionLogger>(); // records only when L is pressed in Play
 
         EditorSceneManager.SaveScene(scene, ScenePath);
         AddToBuildSettings();
@@ -159,7 +160,7 @@ public static class HeadPoseTestSceneBuilder
         cameraGo.AddComponent<AudioListener>();
 
         // Input System driver: follows a real headset and the XR Interaction Simulator.
-        HeadPoseSimulatorSetup.AddHeadDriver(cameraGo);
+        HeadPoseSceneSetup.AddHeadDriver(cameraGo);
 
         origin.Camera = camera;
     }
