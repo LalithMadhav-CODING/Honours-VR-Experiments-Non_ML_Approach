@@ -731,7 +731,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::SessionLogger
   loggingRate: 30
-  recordOnPlay: 1
+  recordOnPlay: 0
   toggleKey: 26
   controllerControls: 1
   targetFrameRate: 72
@@ -788,6 +788,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: HeadPose::InstructedTargetTask
   taskName: instructed_look
   startKey: 34
+  controllerControls: 1
   repeats: 2
   holdSeconds: 6
   settleSeconds: 2.5
@@ -797,6 +798,8 @@ MonoBehaviour:
   recordWhileRunning: 1
   statusText: {fileID: 226254112}
   cueColour: {r: 1, g: 0.55, b: 0.15, a: 1}
+  showDirectionArrow: 1
+  arrowShowAngle: 20
   fixationColour: {r: 0.55, g: 0.75, b: 1, a: 1}
 --- !u!114 &679326196
 MonoBehaviour:
@@ -812,6 +815,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: HeadPose::HeadSignalDebugView
   showOnStart: 1
   toggleKey: 21
+  controllerControls: 1
   showConeRing: 1
   tintTargets: 1
   showReadouts: 1
@@ -3004,6 +3008,7 @@ MonoBehaviour:
   margin: 0.06
   updateInterval: 0.1
   toggleKey: 35
+  controllerControls: 1
   background: {r: 0.1, g: 0.14, b: 0.18, a: 1}
   foreground: {r: 0.92, g: 0.96, b: 0.98, a: 1}
 --- !u!4 &2134045105
