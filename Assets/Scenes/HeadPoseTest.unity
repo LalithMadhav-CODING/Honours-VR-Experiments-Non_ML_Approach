@@ -587,6 +587,7 @@ MonoBehaviour:
   participantId: P00
   sessionId: S01
   defaultTask: free_view
+  editorLogRoot: D:\Unity\SessionLogs
   flushInterval: 1
 --- !u!4 &485220866
 Transform:

@@ -3,7 +3,7 @@
 
 Usage:
     python3 Tools/check_session_log.py SessionLogs/P00/P00_S01_20261128-143012
-    python3 Tools/check_session_log.py SessionLogs            # newest recording under it
+    python3 Tools/check_session_log.py "D:/Unity/SessionLogs"     # newest recording under it
 
 Checks that frames.csv matches session.json, every row has every column,
 frames and timestamps only move forward, quaternions are unit length, and
