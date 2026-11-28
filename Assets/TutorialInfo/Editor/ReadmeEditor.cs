@@ -8,7 +8,6 @@ using UnityEngine.UIElements;
 sealed class ReadmeEditor : Editor
 {
     static readonly string k_ShowedReadmeSessionStateName = "ReadmeEditor.showedReadme";
-    static readonly string k_ReadmeSourceDirectory = "Assets/TutorialInfo";
 
     static ReadmeEditor()
         => EditorApplication.delayCall += SelectReadmeAutomatically;
