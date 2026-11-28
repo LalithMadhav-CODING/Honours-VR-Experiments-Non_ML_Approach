@@ -31,7 +31,7 @@ MonoBehaviour:
     linkText: 
     url: 
   - heading: "Controls (Play mode)"
-    text: "A (right) — start a recording · X (left) — stop it   [keyboard L toggles]\nB (right) — start / abort the instructed-look task   [T]\nY (left) — show / hide the head-signal view   [G]\nLeft trigger — show / hide the HUD   [U]\nRight trigger — end Play (an open recording is closed first)\n\nHeadPoseTest starts recording on Play: press X first if you want the task in its own recording, then B."
+    text: "A (right) — start / stop a recording   [L]\nB (right) — start / abort the instructed-look task   [T]\nY (left) — show / hide the head-signal view   [G]\nLeft trigger — show / hide the HUD   [U]\nRight trigger — end Play (an open recording is closed first)\n\nHeadPoseTest starts recording on Play: press A to stop it first if you want the task in its own recording, then B."
     linkText: 
     url: 
   - heading: "Tasks — Milestone 1: head pose (HeadPoseTest)"
@@ -39,7 +39,7 @@ MonoBehaviour:
     linkText: 
     url: 
   - heading: "Tasks — Milestone 1b: logging"
-    text: "1. Press A (or L) to start a recording, move around for ~30 s, press X to stop.\n2. Tools ▸ Head Pose ▸ Session Logs shows the recording; open its folder.\n3. Check it: python Tools/check_session_log.py \"D:\\Unity\\SessionLogs\" (newest recording) — it reports the frame rate, columns and any gaps."
+    text: "1. Press A (or L) to start a recording, move around for ~30 s, press A again to stop.\n2. Tools ▸ Head Pose ▸ Session Logs shows the recording; open its folder.\n3. Check it: python Tools/check_session_log.py \"D:\\Unity\\SessionLogs\" (newest recording) — it reports the frame rate, columns and any gaps."
     linkText: 
     url: 
   - heading: "Tasks — Milestone 2: head signal H"

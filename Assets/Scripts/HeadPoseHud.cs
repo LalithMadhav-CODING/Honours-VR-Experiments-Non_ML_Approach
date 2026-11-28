@@ -187,7 +187,7 @@ public class HeadPoseHud : MonoBehaviour
         {
             int s = (int)SessionLogger.RecordingSeconds;
             sb.AppendFormat(CultureInfo.InvariantCulture, "   REC {0:00}:{1:00}", s / 60, s % 60);
-            if (logger.controllerControls) sb.Append("  X stop");
+            if (logger.controllerControls) sb.Append("  A stop");
         }
         else
         {

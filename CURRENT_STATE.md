@@ -53,6 +53,12 @@ Input System 1.20 (active input handling: Input System only).
 
 Newest first. One entry per change set; reference the commit when there is one.
 
+### 2026-11-28 — A toggles recording; X freed
+- `Scripts/SessionLogger.cs`: right primary (A) now starts **and** stops a recording, like L. The left-primary (X)
+  stop binding is removed; X is unassigned.
+- Hints updated everywhere: `ControlHints`, HUD (`A stop` while recording), `HS_` info boards, Session Logs window,
+  `Readme.asset`, README.
+
 ### 2026-11-28 — Quest button hints in the scenes
 - `Scripts/ControlHints.cs`: one pair of hint lines (Quest buttons, keyboard keys) used by every board.
 - Task status board (all three scenes) shows both lines while idle; `HS_AngularGrid` / `HS_Spacing` info boards

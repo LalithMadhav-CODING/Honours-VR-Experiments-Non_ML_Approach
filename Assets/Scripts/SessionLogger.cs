@@ -72,8 +72,8 @@ public class SessionLogger : MonoBehaviour
     public Key toggleKey = Key.L;
 
     [Header("XR controller controls")]
-    [Tooltip("Right primary button (A on Quest) starts a recording, left primary (X) ends it, " +
-             "right trigger ends gameplay. The keyboard toggle above still works.")]
+    [Tooltip("Right primary button (A on Quest) starts / stops a recording, like the keyboard toggle; " +
+             "right trigger ends gameplay.")]
     public bool controllerControls = true;
 
     [Header("Frame rate (applies even when logging is Off)")]
@@ -208,8 +208,7 @@ public class SessionLogger : MonoBehaviour
     private int savedVSync;
     private bool frameRateApplied;
 
-    private InputAction startRecordingAction;
-    private InputAction stopRecordingAction;
+    private InputAction toggleRecordingAction;
     private InputAction quitAction;
 
     // ---------------- lifecycle ----------------
@@ -244,15 +243,14 @@ public class SessionLogger : MonoBehaviour
             }
         }
 
-        if (!controllerControls || startRecordingAction == null) return;
+        if (!controllerControls || toggleRecordingAction == null) return;
 
-        // Right A: start a recording when none is running.
-        if (!IsRecording && startRecordingAction.WasPressedThisFrame())
-            StartRecording();
-
-        // Left X: end the current recording.
-        if (IsRecording && stopRecordingAction.WasPressedThisFrame())
-            StopRecording();
+        // Right A: start / stop a recording (same as the keyboard toggle).
+        if (toggleRecordingAction.WasPressedThisFrame())
+        {
+            if (IsRecording) StopRecording();
+            else StartRecording();
+        }
 
         // Right trigger: end gameplay. OnDisable closes an open recording first.
         if (quitAction.WasPressedThisFrame())
@@ -294,9 +292,8 @@ public class SessionLogger : MonoBehaviour
     private void OnEnable()
     {
         if (!controllerControls) return;
-        if (startRecordingAction == null) CreateControllerActions();
-        startRecordingAction.Enable();
-        stopRecordingAction.Enable();
+        if (toggleRecordingAction == null) CreateControllerActions();
+        toggleRecordingAction.Enable();
         quitAction.Enable();
     }
 
@@ -311,8 +308,7 @@ public class SessionLogger : MonoBehaviour
         StopRecording();
         RestoreFrameRate();
         DisableControllerActions();
-        startRecordingAction?.Dispose();
-        stopRecordingAction?.Dispose();
+        toggleRecordingAction?.Dispose();
         quitAction?.Dispose();
         if (Instance == this) Instance = null;
     }
@@ -321,10 +317,8 @@ public class SessionLogger : MonoBehaviour
     // XR Interaction Simulator's simulated controllers.
     private void CreateControllerActions()
     {
-        startRecordingAction = new InputAction("Start Recording", InputActionType.Button,
+        toggleRecordingAction = new InputAction("Start / Stop Recording", InputActionType.Button,
             "<XRController>{RightHand}/primaryButton");
-        stopRecordingAction = new InputAction("Stop Recording", InputActionType.Button,
-            "<XRController>{LeftHand}/primaryButton");
         quitAction = new InputAction("End Gameplay", InputActionType.Button,
             "<XRController>{RightHand}/triggerButton");
     }
@@ -332,8 +326,7 @@ public class SessionLogger : MonoBehaviour
     private void DisableControllerActions()
     {
         quitAction?.Disable();
-        stopRecordingAction?.Disable();
-        startRecordingAction?.Disable();
+        toggleRecordingAction?.Disable();
     }
 
     private static void EndGameplay()

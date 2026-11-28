@@ -7,7 +7,7 @@ public static class ControlHints
 {
     /// <summary>Quest 2 controller buttons.</summary>
     public const string Quest =
-        "QUEST:  A record   X stop   B task   Y head-signal view   L-trigger HUD   R-trigger quit";
+        "QUEST:  A record on/off   B task   Y head-signal view   L-trigger HUD   R-trigger quit";
 
     /// <summary>Keyboard (editor / simulator).</summary>
     public const string Keys =

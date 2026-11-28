@@ -133,7 +133,7 @@ public class SessionLogWindow : EditorWindow
             EditorGUILayout.HelpBox(
                 "No recordings yet.\n\n" +
                 "1. Select 'Session Logger' in the HeadPoseTest scene and set Logging Rate (default: Every frame).\n" +
-                "2. Press Play, then L to start and stop recording (Quest: A starts, X stops).\n\n" +
+                "2. Press Play, then L to start and stop recording (or A on the right controller).\n\n" +
                 "Recordings are saved to:\n" + SessionLogger.LogRootFolder, MessageType.Info);
             return;
         }
