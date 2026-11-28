@@ -70,6 +70,11 @@ public class SessionLogger : MonoBehaviour
     [Tooltip("Starts / stops a recording.")]
     public Key toggleKey = Key.L;
 
+    [Header("XR controller controls")]
+    [Tooltip("Right primary button (A on Quest) starts a recording, left primary (X) ends it, " +
+             "right trigger ends gameplay. The keyboard toggle above still works.")]
+    public bool controllerControls = true;
+
     [Header("Frame rate (applies even when logging is Off)")]
     [Tooltip("Headset: requested refresh rate (needs the headset to support it; Link may also need it set " +
              "in the Meta Quest Link app). No headset / simulator: caps the editor frame rate, VSync off.")]
@@ -201,6 +206,10 @@ public class SessionLogger : MonoBehaviour
     private int savedVSync;
     private bool frameRateApplied;
 
+    private InputAction startRecordingAction;
+    private InputAction stopRecordingAction;
+    private InputAction quitAction;
+
     // ---------------- lifecycle ----------------
 
     private void Awake()
@@ -223,13 +232,29 @@ public class SessionLogger : MonoBehaviour
 
     private void Update()
     {
-        if (!LoggingEnabled) return;
-        Keyboard kb = Keyboard.current;
-        if (kb != null && kb[toggleKey].wasPressedThisFrame)
+        if (LoggingEnabled)
         {
-            if (IsRecording) StopRecording();
-            else StartRecording();
+            Keyboard kb = Keyboard.current;
+            if (kb != null && kb[toggleKey].wasPressedThisFrame)
+            {
+                if (IsRecording) StopRecording();
+                else StartRecording();
+            }
         }
+
+        if (!controllerControls || startRecordingAction == null) return;
+
+        // Right A: start a recording when none is running.
+        if (!IsRecording && startRecordingAction.WasPressedThisFrame())
+            StartRecording();
+
+        // Left X: end the current recording.
+        if (IsRecording && stopRecordingAction.WasPressedThisFrame())
+            StopRecording();
+
+        // Right trigger: end gameplay. OnDisable closes an open recording first.
+        if (quitAction.WasPressedThisFrame())
+            EndGameplay();
     }
 
     // LateUpdate with a late execution order: the Tracked Pose Driver and all
@@ -264,13 +289,59 @@ public class SessionLogger : MonoBehaviour
         if (paused && writer != null) writer.Flush();
     }
 
-    private void OnDisable() => StopRecording();
+    private void OnEnable()
+    {
+        if (!controllerControls) return;
+        if (startRecordingAction == null) CreateControllerActions();
+        startRecordingAction.Enable();
+        stopRecordingAction.Enable();
+        quitAction.Enable();
+    }
+
+    private void OnDisable()
+    {
+        StopRecording();
+        DisableControllerActions();
+    }
 
     private void OnDestroy()
     {
         StopRecording();
         RestoreFrameRate();
+        DisableControllerActions();
+        startRecordingAction?.Dispose();
+        stopRecordingAction?.Dispose();
+        quitAction?.Dispose();
         if (Instance == this) Instance = null;
+    }
+
+    // Bound by usage so these work with a real OpenXR controller and with the
+    // XR Interaction Simulator's simulated controllers.
+    private void CreateControllerActions()
+    {
+        startRecordingAction = new InputAction("Start Recording", InputActionType.Button,
+            "<XRController>{RightHand}/primaryButton");
+        stopRecordingAction = new InputAction("Stop Recording", InputActionType.Button,
+            "<XRController>{LeftHand}/primaryButton");
+        quitAction = new InputAction("End Gameplay", InputActionType.Button,
+            "<XRController>{RightHand}/triggerButton");
+    }
+
+    private void DisableControllerActions()
+    {
+        quitAction?.Disable();
+        stopRecordingAction?.Disable();
+        startRecordingAction?.Disable();
+    }
+
+    private static void EndGameplay()
+    {
+#if UNITY_EDITOR
+        // Stopping Play calls OnDisable, which closes an open recording first.
+        UnityEditor.EditorApplication.isPlaying = false;
+#else
+        Application.Quit();
+#endif
     }
 
     // ---------------- frame rate ----------------

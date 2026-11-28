@@ -318,7 +318,7 @@ Transform:
   m_GameObject: {fileID: 212761836}
   serializedVersion: 2
   m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
-  m_LocalPosition: {x: 0, y: 1.3, z: 0}
+  m_LocalPosition: {x: 0, y: 1, z: 0}
   m_LocalScale: {x: 1, y: 1, z: 1}
   m_ConstrainProportionsScale: 0
   m_Children:
@@ -579,9 +579,11 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: faaea14711373b40caa52ccc44f61da9, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::SessionLogger
-  loggingEnabled: 0
-  recordOnPlay: 0
+  loggingRate: 30
+  recordOnPlay: 1
   toggleKey: 26
+  controllerControls: 1
+  targetFrameRate: 72
   participantId: P00
   sessionId: S01
   defaultTask: free_view
