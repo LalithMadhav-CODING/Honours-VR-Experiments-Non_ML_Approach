@@ -36,6 +36,9 @@ public class HeadSignalPlayTests
     public void TearDown()
     {
         Application.logMessageReceived -= OnLog;
+        // A scene with Record On Play leaves frames.csv open; close it before deleting
+        // (Windows refuses to delete a file that is still open).
+        if (SessionLogger.Instance != null) SessionLogger.Instance.StopRecording();
         SessionLogger.RootOverride = null;
         if (string.IsNullOrEmpty(System.Environment.GetEnvironmentVariable("HEADSIGNAL_TEST_LOGS")) && Directory.Exists(tempLogs))
             Directory.Delete(tempLogs, true);
