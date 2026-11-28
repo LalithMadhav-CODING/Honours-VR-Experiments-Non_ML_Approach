@@ -1958,9 +1958,7 @@ TextMesh:
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 808235205}
-  m_Text: 'ANGULAR GRID  -  targets 3 m away at the angles shown
-
-    T start task   G head-signal view   U hide HUD   L record'
+  m_Text: "ANGULAR GRID  -  targets 3 m away at the angles shown\nQUEST:  A record   X stop   B task   Y head-signal view   L-trigger HUD   R-trigger quit\nKEYS:   L record   T task   G head-signal view   U HUD"
   m_OffsetZ: 0
   m_CharacterSize: 0.009764125
   m_LineSpacing: 1

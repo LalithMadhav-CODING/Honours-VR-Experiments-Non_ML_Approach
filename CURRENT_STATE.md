@@ -53,6 +53,12 @@ Input System 1.20 (active input handling: Input System only).
 
 Newest first. One entry per change set; reference the commit when there is one.
 
+### 2026-11-28 — Quest button hints in the scenes
+- `Scripts/ControlHints.cs`: one pair of hint lines (Quest buttons, keyboard keys) used by every board.
+- Task status board (all three scenes) shows both lines while idle; `HS_AngularGrid` / `HS_Spacing` info boards
+  (scenes and `HeadSignalSceneBuilder`) show both instead of keys only; HUD shows `A / L = record` and `X stop`
+  while recording; the Session Logs window mentions A / X.
+
 ### 2026-11-28 — Scenes in the Hierarchy on open; in-editor project guide
 - `Editor/ProjectStartup.cs`: once per editor launch (not in batch mode), opens `HeadPoseTest` if nothing is open
   and lists the other Build Settings scenes beneath it **unloaded** (one XR rig at a time). Leaves non-test scenes

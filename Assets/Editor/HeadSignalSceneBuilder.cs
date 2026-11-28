@@ -110,8 +110,7 @@ public static class HeadSignalSceneBuilder
         }
 
         CreateInfoBoard(AtAngle(0f, 40f, 3.2f), 1.9f, 0.55f,
-            "ANGULAR GRID  -  targets 3 m away at the angles shown\n" +
-            "T start task   G head-signal view   U hide HUD   L record");
+            "ANGULAR GRID  -  targets 3 m away at the angles shown\n" + ControlHints.Both);
         CreateHeadSignalRig(AtAngle(-38f, 30f, 3.0f), "C0", repeats: 2);
         Save(scene, GridScenePath);
     }
@@ -171,7 +170,7 @@ public static class HeadSignalSceneBuilder
 
         CreateInfoBoard(AtAngle(30f, 28f, 3.2f), 1.9f, 0.55f,
             "SPACING  -  pairs 30/20/15/10/5° apart, turn to each station\n" +
-            "Behind-left: occlusion and range.   T task  G view  U HUD  L rec");
+            "Behind-left: occlusion and range.\n" + ControlHints.Both);
         CreateHeadSignalRig(AtAngle(-30f, 22f, 3.0f), "", repeats: 1);
         Save(scene, SpacingScenePath);
     }

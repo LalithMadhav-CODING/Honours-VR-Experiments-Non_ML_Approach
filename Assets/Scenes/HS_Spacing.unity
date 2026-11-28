@@ -2089,7 +2089,7 @@ TextMesh:
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 808235205}
-  m_Text: "SPACING  -  pairs 30/20/15/10/5\xB0 apart, turn to each station\nBehind-left: occlusion and range.   T task  G view  U HUD  L rec"
+  m_Text: "SPACING  -  pairs 30/20/15/10/5\xB0 apart, turn to each station\nBehind-left: occlusion and range.\nQUEST:  A record   X stop   B task   Y head-signal view   L-trigger HUD   R-trigger quit\nKEYS:   L record   T task   G head-signal view   U HUD"
   m_OffsetZ: 0
   m_CharacterSize: 0.008824986
   m_LineSpacing: 1

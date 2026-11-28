@@ -87,7 +87,8 @@ public class InstructedTargetTask : MonoBehaviour
         idleText = "INSTRUCTED LOOK TASK\n" +
                    "Press " + StartPrompt + " to start.\n" +
                    "Turn your head to the object with the orange ring\n" +
-                   "and keep looking until the ring moves.";
+                   "and keep looking until the ring moves.\n\n" +
+                   ControlHints.Both;
         SetStatus(idleText);
     }
 
