@@ -23,7 +23,7 @@ MonoBehaviour:
     linkText: 
     url: 
   - heading: "How a scene runs"
-    text: "On Play:\n• The headset drives Main Camera (XR Origin ▸ Camera Offset ▸ Main Camera, Tracked Pose Driver).\n• The head-locked HUD (below your line of sight) shows position, pitch / yaw / roll, forward, quaternion and the current HEAD TARGET at 10 Hz.\n• Head Signal scores every object with an AttentionTarget each frame: angle from head forward minus its angular size, a 15° cone, 10 m range, occlusion, head-speed weighting and dwell. The best one is the head target (green in the debug view; amber = also in the cone).\n• Session Logger writes one CSV row per frame while a recording is running. HeadPoseTest: 30 Hz and Record On Play are on, so a recording starts with Play. HS_ scenes: logging is Off until you pick a rate on the Session Logger.\n• Eye height: about 0.5 s after the headset starts tracking (and at each task start) the eyes are moved to 1.6 m, the height the scenes are laid out for, so seated and standing participants see targets at the same angles.\n• The status board runs the instructed-look task when you press T or B."
+    text: "On Play:\n• The headset drives Main Camera (XR Origin ▸ Camera Offset ▸ Main Camera, Tracked Pose Driver).\n• The head-locked HUD (below your line of sight) shows position, pitch / yaw / roll, forward, quaternion and the current HEAD TARGET at 10 Hz.\n• Head Signal scores every object with an AttentionTarget each frame: angle from head forward minus its angular size, a 15° cone, 10 m range, occlusion, head-speed weighting and dwell. The best one is the head target (green in the debug view; amber = also in the cone).\n• Session Logger writes one CSV row per frame while a recording is running. HeadPoseTest logs at 30 Hz; press A (or L) to record, and the task records itself. HS_ scenes: logging is Off until you pick a rate on the Session Logger.\n• Eye height: about 0.5 s after the headset starts tracking (and at each task start) the eyes are moved to 1.6 m, the height the scenes are laid out for, so seated and standing participants see targets at the same angles.\n• The status board runs the instructed-look task when you press T or B."
     linkText: 
     url: 
   - heading: "Scenes"
@@ -31,7 +31,7 @@ MonoBehaviour:
     linkText: 
     url: 
   - heading: "Controls (Play mode)"
-    text: "A (right) — start / stop a recording   [L]\nB (right) — start / abort the instructed-look task   [T]\nY (left) — show / hide the head-signal view   [G]\nLeft trigger — show / hide the HUD   [U]\nRight trigger — end Play (an open recording is closed first)\n\nHeadPoseTest starts recording on Play: press A to stop it first if you want the task in its own recording, then B."
+    text: "A (right) — start / stop a recording   [L]\nB (right) — start / abort the instructed-look task   [T]\nY (left) — show / hide the head-signal view   [G]\nLeft trigger — show / hide the HUD   [U]\nRight trigger — end Play (an open recording is closed first)\n\nThe task (B) starts and stops its own recording when logging is on."
     linkText: 
     url: 
   - heading: "Tasks — Milestone 1: head pose (HeadPoseTest)"

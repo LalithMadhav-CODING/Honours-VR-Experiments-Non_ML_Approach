@@ -75,7 +75,7 @@ This is a complete Unity 6 project — clone/open the repo folder in Unity Hub, 
 - **Right secondary (B on Quest)** — start / abort the instructed-look task (same as **T**).
 - **Left secondary (Y on Quest)** — show / hide the head-signal view (same as **G**).
 - **Left trigger** — show / hide the head-pose HUD (same as **U**).
-- If *Record On Play* is enabled on the Session Logger (it is in `HeadPoseTest`), a recording starts automatically — press A to stop it, and A again to start the next one.
+- Recordings start only when you press A / L or start the task (which records itself). If you tick *Record On Play* on the Session Logger, a recording starts with Play instead — press A to stop it before starting the task so the task gets its own recording.
 
 ### Things to do to test
 

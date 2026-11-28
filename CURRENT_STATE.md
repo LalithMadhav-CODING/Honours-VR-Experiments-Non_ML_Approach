@@ -53,6 +53,10 @@ Input System 1.20 (active input handling: Input System only).
 
 Newest first. One entry per change set; reference the commit when there is one.
 
+### 2026-11-28 — HeadPoseTest: Record On Play off
+- Set by the user: a recording starts only with A / L or with the task, so each task run is its own recording.
+  README and `Readme.asset` updated to match.
+
 ### 2026-11-28 — Milestone 2 headset run (Quest 2) and fixes from it
 Run by the user on the Quest 2 over Link; all controls, the camera fix, the arrow and the recordings worked.
 Three recordings (`D:\Unity\SessionLogs\P00`), all pass `check_session_log.py`; HS scenes 71.8 Hz, no dropped
