@@ -25,6 +25,8 @@ public class HeadPoseHud : MonoBehaviour
     public float updateInterval = 0.1f;
     [Tooltip("Shows / hides the panel (it can cover low targets).")]
     public Key toggleKey = Key.U;
+    [Tooltip("Left trigger also shows / hides the panel.")]
+    public bool controllerControls = true;
 
     [Header("Colours (easy on the eyes)")]
     public Color background = new Color(0.10f, 0.14f, 0.18f, 1f);
@@ -114,9 +116,25 @@ public class HeadPoseHud : MonoBehaviour
     private void Update()
     {
         Keyboard kb = Keyboard.current;
-        if (kb != null && kb[toggleKey].wasPressedThisFrame)
+        bool pressed = kb != null && kb[toggleKey].wasPressedThisFrame;
+        if (controllerControls && controllerToggleAction != null && controllerToggleAction.WasPressedThisFrame())
+            pressed = true;
+        if (pressed)
             foreach (Transform child in transform) child.gameObject.SetActive(!child.gameObject.activeSelf);
     }
+
+    private InputAction controllerToggleAction;
+
+    private void OnEnable()
+    {
+        if (!controllerControls) return;
+        // Bound by usage: works with OpenXR controllers and the XR Interaction Simulator.
+        controllerToggleAction ??= new InputAction("Toggle HUD", InputActionType.Button,
+            "<XRController>{LeftHand}/triggerButton");
+        controllerToggleAction.Enable();
+    }
+
+    private void OnDisable() => controllerToggleAction?.Disable();
 
     private void LateUpdate()
     {
@@ -129,6 +147,7 @@ public class HeadPoseHud : MonoBehaviour
     private void OnDestroy()
     {
         if (backgroundMaterial != null) Destroy(backgroundMaterial);
+        controllerToggleAction?.Dispose();
     }
 
     private void Refresh()
