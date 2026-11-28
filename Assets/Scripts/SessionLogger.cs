@@ -131,17 +131,14 @@ public class SessionLogger : MonoBehaviour
         if (Instance != null && !string.IsNullOrEmpty(evt)) Instance.pendingEvents.Add(evt);
     }
 
-    /// <summary>Extra columns (estimator scores, ...). Takes effect at the next recording.</summary>
+    /// <summary>Extra columns (estimator scores, ...). Can be called before the logger
+    /// exists; takes effect at the next recording.</summary>
     public static void RegisterColumns(ISessionLogColumns provider)
     {
-        if (Instance != null && provider != null && !Instance.providers.Contains(provider))
-            Instance.providers.Add(provider);
+        if (provider != null && !Providers.Contains(provider)) Providers.Add(provider);
     }
 
-    public static void UnregisterColumns(ISessionLogColumns provider)
-    {
-        if (Instance != null) Instance.providers.Remove(provider);
-    }
+    public static void UnregisterColumns(ISessionLogColumns provider) => Providers.Remove(provider);
 
     // ---------------- state ----------------
 
@@ -169,8 +166,9 @@ public class SessionLogger : MonoBehaviour
         "event",
     };
 
-    private readonly List<ISessionLogColumns> providers = new List<ISessionLogColumns>();
+    private static readonly List<ISessionLogColumns> Providers = new List<ISessionLogColumns>();
     private readonly List<ISessionLogColumns> activeProviders = new List<ISessionLogColumns>();
+    private readonly List<int> activeCounts = new List<int>(); // column count per provider, fixed at start
     private readonly List<string> pendingEvents = new List<string>();
     private readonly SessionLogRow row = new SessionLogRow();
     private readonly Stopwatch clock = new Stopwatch();
@@ -354,7 +352,7 @@ public class SessionLogger : MonoBehaviour
         }
 
         activeProviders.Clear();
-        activeProviders.AddRange(providers);
+        activeProviders.AddRange(Providers);
         List<string> columns = BuildColumns();
         columnCount = columns.Count;
         writer.WriteLine(string.Join(",", columns));
@@ -429,7 +427,14 @@ public class SessionLogger : MonoBehaviour
     private List<string> BuildColumns()
     {
         List<string> columns = new List<string>(BaseColumns);
-        foreach (ISessionLogColumns p in activeProviders) columns.AddRange(p.ColumnNames);
+        activeCounts.Clear();
+        foreach (ISessionLogColumns p in activeProviders)
+        {
+            // Read once per recording: providers may fix their column set here.
+            IReadOnlyList<string> names = p.ColumnNames;
+            activeCounts.Add(names.Count);
+            columns.AddRange(names);
+        }
         columns.AddRange(TailColumns);
         return columns;
     }
@@ -439,7 +444,7 @@ public class SessionLogger : MonoBehaviour
         if (head == null) return;
         Quaternion q = head.rotation;
         angularVelocityValid = havePrevious && t > previousTime;
-        if (angularVelocityValid) angularVelocity = AngularVelocity(previousRotation, q, (float)(t - previousTime));
+        if (angularVelocityValid) angularVelocity = HeadSignalMath.AngularVelocity(previousRotation, q, (float)(t - previousTime));
         previousRotation = q;
         previousTime = t;
         havePrevious = true;
@@ -487,10 +492,11 @@ public class SessionLogger : MonoBehaviour
         row.Add(estTarget);
         row.Add(estConf);
 
-        foreach (ISessionLogColumns p in activeProviders)
+        for (int i = 0; i < activeProviders.Count; i++)
         {
+            ISessionLogColumns p = activeProviders[i];
             int before = row.Count;
-            int expected = p.ColumnNames.Count;
+            int expected = activeCounts[i];
             p.WriteValues(row);
             int written = row.Count - before;
             if (written < expected) row.AddBlank(expected - written);
@@ -531,16 +537,6 @@ public class SessionLogger : MonoBehaviour
         row.Add(q.x); row.Add(q.y); row.Add(q.z); row.Add(q.w);
     }
 
-    /// <summary>World-axis angular velocity in deg/s between two orientations.</summary>
-    private static Vector3 AngularVelocity(Quaternion from, Quaternion to, float dt)
-    {
-        Quaternion delta = to * Quaternion.Inverse(from);
-        if (delta.w < 0f) delta = new Quaternion(-delta.x, -delta.y, -delta.z, -delta.w); // shortest arc
-        delta.ToAngleAxis(out float angle, out Vector3 axis);
-        if (float.IsNaN(axis.x) || float.IsInfinity(axis.x) || angle < 1e-4f) return Vector3.zero;
-        return axis.normalized * (angle / dt);
-    }
-
     // ---------------- helpers ----------------
 
     private void ResolveHead()
@@ -562,8 +558,12 @@ public class SessionLogger : MonoBehaviour
         }
     }
 
+    /// <summary>Tests: write recordings here instead of SessionLogs/. Null = default.</summary>
+    public static string RootOverride;
+
     private static string RootFolder()
     {
+        if (!string.IsNullOrEmpty(RootOverride)) return RootOverride;
 #if UNITY_EDITOR
         // Next to Assets/, outside the asset database. Kept out of git (participant data).
         return Path.GetFullPath(Path.Combine(Application.dataPath, "..", "SessionLogs"));

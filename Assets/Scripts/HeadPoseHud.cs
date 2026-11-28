@@ -1,6 +1,7 @@
 using System.Globalization;
 using System.Text;
 using UnityEngine;
+using UnityEngine.InputSystem;
 
 /// <summary>
 /// Head-locked info panel: a large, high-contrast readout that stays in view
@@ -22,6 +23,8 @@ public class HeadPoseHud : MonoBehaviour
     public float margin = 0.06f;
     [Tooltip("Seconds between text refreshes.")]
     public float updateInterval = 0.1f;
+    [Tooltip("Shows / hides the panel (it can cover low targets).")]
+    public Key toggleKey = Key.U;
 
     [Header("Colours (easy on the eyes)")]
     public Color background = new Color(0.10f, 0.14f, 0.18f, 1f);
@@ -33,7 +36,8 @@ public class HeadPoseHud : MonoBehaviour
         "POS   x -00.00   y -00.00   z -00.00\n" +
         "PITCH -180.0   YAW -180.0   ROLL -180.0\n" +
         "FWD   x -0.00   y -0.00   z -0.00\n" +
-        "QUAT  -0.000   -0.000   -0.000   -0.000";
+        "QUAT  -0.000   -0.000   -0.000   -0.000\n" +
+        "HEAD TARGET ABCDEFGHIJ H 0.00 000 d/s";
 
     private const int FontSize = 96;
 
@@ -107,6 +111,13 @@ public class HeadPoseHud : MonoBehaviour
     }
 
     // LateUpdate: the Tracked Pose Driver has already applied this frame's pose.
+    private void Update()
+    {
+        Keyboard kb = Keyboard.current;
+        if (kb != null && kb[toggleKey].wasPressedThisFrame)
+            foreach (Transform child in transform) child.gameObject.SetActive(!child.gameObject.activeSelf);
+    }
+
     private void LateUpdate()
     {
         if (readout == null || head == null) return;
@@ -138,6 +149,13 @@ public class HeadPoseHud : MonoBehaviour
             Signed(e.x), Signed(e.y), Signed(e.z));
         sb.AppendFormat(c, "FWD   x {0:F2}   y {1:F2}   z {2:F2}\n", f.x, f.y, f.z);
         sb.AppendFormat(c, "QUAT  {0:F3}   {1:F3}   {2:F3}   {3:F3}", q.x, q.y, q.z, q.w);
+        HeadSignal signal = HeadSignal.Instance;
+        if (signal != null)
+        {
+            HeadSignal.TargetState t = signal.HeadTarget;
+            string id = t == null ? "-" : t.Id.Length > 10 ? t.Id.Substring(0, 10) : t.Id;
+            sb.AppendFormat(c, "\nHEAD TARGET {0} H {1:F2} {2:F0} d/s", id, t != null ? t.H : 0f, signal.HeadSpeed);
+        }
         readout.text = sb.ToString();
     }
 

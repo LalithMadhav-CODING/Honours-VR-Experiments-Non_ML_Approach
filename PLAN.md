@@ -62,7 +62,7 @@ target held stable over the EEG classification window.
 | --- | --- | --- | --- |
 | 1 | **Head-pose acquisition** — live position, rotation, forward; head-locked HUD; test room | `HeadPoseTest` scene, `HeadPoseTracker`, `HeadPoseHud` | **Code done; on-headset checklist in README still to be ticked** |
 | 1b | **Data logger** — per-frame CSV in the shared schema (§4); session/participant IDs | `SessionLogger`, `SessionLogs/` output | Code done (off by default) |
-| 2 | **Head signal `H`** — angular velocity, attention cone, angular distance to each tagged object, dwell | `AttentionTarget` component, `HeadSignal`, cone gizmo | — |
+| 2 | **Head signal `H`** — angular velocity, attention cone, angular distance to each tagged object, dwell | `AttentionTarget` component, `HeadSignal`, cone gizmo | Done in simulator + tests; headset check pending |
 | 3 | **Saliency `S` + motion `M`** — object-level features, novelty events | `SaliencySignal`, `MotionSignal` | — |
 | 4 | **Behaviour `B` + fusion** — controller/movement cues, weighted score, smoothing, hysteresis; debug overlay showing scores | `AttentionEstimator` | — |
 | 5 | **Validation on Quest Pro** — log reference gaze alongside the estimator | Scored recordings, accuracy report | — |

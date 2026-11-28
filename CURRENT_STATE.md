@@ -6,15 +6,15 @@ then add a dated entry to the top of the change log.
 
 ---
 
-## Snapshot (as of 2026-11-28)
+## Snapshot (as of 2026-11-28, Milestone 2 branch)
 
-**Active milestone:** 1b — per-frame CSV logger (code done, to be verified in Unity); next: Milestone 2.
+**Active milestone:** 2 — head signal `H` (done on branch `milestone-2-head-signal`; headset check pending). Next: Milestone 3.
 
 | # | Milestone | State |
 | --- | --- | --- |
 | 1 | Head-pose acquisition, head-locked HUD, test room | Code reviewed; HUD text bug fixed (2026-11-27). **On-headset checklist not yet run.** |
-| 1b | Per-frame CSV logger (shared schema, `PLAN.md` §4) | `SessionLogger` written, compiles; **not yet run in Unity** |
-| 2 | Head signal `H` | Not started |
+| 1b | Per-frame CSV logger (shared schema, `PLAN.md` §4) | Done; verified in the editor and by play-mode tests (72 Hz, complete rows) |
+| 2 | Head signal `H` | Done: 3 test scenes, task runner, 39 automated tests passing. **Not yet tried in the headset.** |
 | 3 | Saliency `S`, motion `M` | Not started |
 | 4 | Behaviour `B`, fusion | Not started |
 | 5 | Quest Pro validation | Not started |
@@ -33,6 +33,9 @@ then add a dated entry to the top of the change log.
   in particular that the HUD numbers are now readable.
 
 **Known issues / to do**
+- XR Interaction Simulator has no XR tracking origin, so the camera height is the authored Camera Offset
+  (1.6 m in the `HS_` scenes, 1.3 m in `HeadPoseTest`); on the headset, floor tracking sets the real height.
+- Debug readouts of very close targets (5° pair) overlap; acceptable for a debug view.
 - `productName` / `companyName` are still the URP template defaults.
 - `TutorialInfo/` and `Readme.asset` are template leftovers (`SampleScene` removed 2026-11-28).
 - Android / standalone-Quest XR not configured (Link only).
@@ -48,6 +51,31 @@ Input System 1.20 (active input handling: Input System only).
 ## Change log
 
 Newest first. One entry per change set; reference the commit when there is one.
+
+### 2026-11-28 — Milestone 2: head signal `H` (branch `milestone-2-head-signal`)
+- Runtime code moved into an assembly definition `Assets/Scripts/HeadPose.asmdef` so tests can reference it.
+- `Scripts/Attention/AttentionTarget.cs`: marks candidates; static registry; size from a single collider
+  (unaffected by rotation and by static batching), else renderer bounds.
+- `Scripts/Attention/HeadSignalMath.cs`: angle, angular radius, alignment, stability, angular velocity, EMA.
+- `Scripts/Attention/HeadSignal.cs`: per-target θ, size-corrected angle, range (10 m), occlusion (5 rays),
+  cone (15°), stability-weighted `H`, dwell, head target + its dwell; writes `est_target`/`est_conf`
+  (head-only E1 estimator) and `est_head_*`, `est_H_/theta_/dwell_<id>` columns; scene-view cone gizmo.
+- `Scripts/Attention/HeadSignalDebugView.cs` (G): head-locked cone ring, tint by H, per-target readouts.
+- `Scripts/Attention/InstructedTargetTask.cs` (T): cued trials with fixation rest, accuracy/latency scoring,
+  logs trial/instructed target/events, records itself.
+- `Scripts/FitTextToBox.cs`: board text never overflows. HUD: `HEAD TARGET` line, U hides the panel.
+- SessionLogger: column providers registered statically (before the logger exists), column set read once per
+  recording; `RootOverride` for tests; angular velocity via `HeadSignalMath`.
+- Scenes: new `HS_AngularGrid`, `HS_Spacing` (`Editor/HeadSignalSceneBuilder.cs`, Tools ▸ Head Pose ▸ Build
+  Milestone 2 Test Scenes); `HeadPoseTest` upgraded (six objects are targets, no longer static; Head Signal rig).
+  All in Build Settings.
+- Tests: `Assets/Tests/EditMode` (34) and `Assets/Tests/PlayMode` (5); `Tools/run_unity_tests.sh` runs both headless.
+- Bugs found and fixed while testing: MaterialPropertyBlock in a field initializer (Unity forbids it);
+  target radius wrong in Play because static batching rewrites renderer bounds (cue ring was drawn inside the
+  target and H used too-small sizes); board text overflowing; labels/readouts mis-sized.
+- Verified: all 39 tests pass headless (Unity 6000.6.2f1, Linux); screenshots of every scene reviewed;
+  a task recording passes `Tools/check_session_log.py` (72.0 Hz, 102 columns, all events).
+  **Not yet run on the Quest 2.**
 
 ### 2026-11-28 — Milestone 1b: per-frame session logger (optional)
 - `Scripts/SessionLogger.cs`: one CSV row per frame in the `PLAN.md` §4 schema (48 base columns),

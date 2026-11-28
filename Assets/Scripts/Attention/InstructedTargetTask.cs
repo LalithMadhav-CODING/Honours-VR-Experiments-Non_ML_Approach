@@ -1,0 +1,340 @@
+using System;
+using System.Collections;
+using System.Collections.Generic;
+using System.Globalization;
+using System.Linq;
+using System.Text;
+using UnityEngine;
+using UnityEngine.InputSystem;
+using Random = System.Random;
+
+/// <summary>
+/// Instructed-target task (PLAN.md §5, "fixed-target looking"): cues one
+/// target at a time with a ring, the participant turns to look at it, and the
+/// trial is scored by how often the head target matched it.
+///
+/// Press <see cref="startKey"/> to start or abort. With
+/// <see cref="recordWhileRunning"/> the SessionLogger records exactly the
+/// task. Logged: trial_id / task, instructed_target, and events
+/// task_start, rest_on, cue_on:&lt;id&gt;, cue_off:&lt;id&gt;, task_end:&lt;accuracy&gt;.
+///
+/// Score per trial = fraction of frames after <see cref="settleSeconds"/>
+/// where HeadSignal's head target was the instructed target. This is the
+/// head-only (E1) accuracy, a quick check that H behaves.
+/// </summary>
+[DisallowMultipleComponent]
+public class InstructedTargetTask : MonoBehaviour
+{
+    [Header("Task")]
+    public string taskName = "instructed_look";
+    public Key startKey = Key.T;
+    [Tooltip("Rounds through all task targets, each in a new random order.")]
+    [Min(1)] public int repeats = 2;
+    [Tooltip("Seconds each target stays cued.")]
+    public float holdSeconds = 3f;
+    [Tooltip("Seconds at the start of each cue left out of the score (time to turn).")]
+    public float settleSeconds = 1f;
+    [Tooltip("Seconds between cues. With a fixation target, it is cued during the rest.")]
+    public float restSeconds = 1.5f;
+    [Tooltip("Target id cued between trials and excluded from trials (e.g. a centre point). Empty: none.")]
+    public string fixationTargetId = "";
+    [Tooltip("0 = different order every run.")]
+    public int randomSeed = 0;
+    [Tooltip("Start the SessionLogger recording with the task and stop it at the end (if logging is not Off).")]
+    public bool recordWhileRunning = true;
+
+    [Header("Display")]
+    [Tooltip("World-space text showing instructions, progress and results.")]
+    public TextMesh statusText;
+    public Color cueColour = new Color(1f, 0.55f, 0.15f);
+    public Color fixationColour = new Color(0.55f, 0.75f, 1f);
+
+    /// <summary>Per-trial outcome.</summary>
+    public sealed class TrialResult
+    {
+        public string TrialId;
+        public string TargetId;
+        public int ScoredFrames;
+        public int CorrectFrames;
+        public float MeanAngle;
+        /// <summary>Seconds from cue to first frame the head target was correct (NaN: never).</summary>
+        public float Latency = float.NaN;
+        public float Accuracy => ScoredFrames > 0 ? (float)CorrectFrames / ScoredFrames : 0f;
+    }
+
+    public bool IsRunning => routine != null;
+    /// <summary>Target currently cued for a trial, or null between trials.</summary>
+    public AttentionTarget CurrentTarget { get; private set; }
+    /// <summary>Fixation target while it is cued, or null.</summary>
+    public AttentionTarget CurrentFixation { get; private set; }
+    public IReadOnlyList<TrialResult> Results => results;
+    public float OverallAccuracy { get; private set; }
+    public event Action<InstructedTargetTask> Finished;
+
+    private readonly List<TrialResult> results = new List<TrialResult>();
+    private Coroutine routine;
+    private LineRenderer cueRing;
+    private Material cueMaterial;
+    private bool startedRecording;
+    private string idleText;
+
+    private void Start()
+    {
+        idleText = "INSTRUCTED LOOK TASK\n" +
+                   "Press " + startKey.ToString().ToUpperInvariant() + " to start.\n" +
+                   "Turn your head to the object with the orange ring\n" +
+                   "and keep looking until the ring moves.";
+        SetStatus(idleText);
+    }
+
+    private void Update()
+    {
+        Keyboard kb = Keyboard.current;
+        if (kb != null && kb[startKey].wasPressedThisFrame)
+        {
+            if (IsRunning) Abort();
+            else StartTask();
+        }
+    }
+
+    private void LateUpdate()
+    {
+        AttentionTarget cued = CurrentTarget != null ? CurrentTarget : CurrentFixation;
+        if (cueRing == null) return;
+        cueRing.enabled = cued != null;
+        if (cued == null) return;
+        PlaceRing(cued, CurrentTarget != null ? cueColour : fixationColour);
+    }
+
+    private void OnDisable() => Abort();
+
+    private void OnDestroy()
+    {
+        if (cueMaterial != null) Destroy(cueMaterial);
+    }
+
+    // ---------------- control ----------------
+
+    public void StartTask()
+    {
+        if (IsRunning) return;
+        List<AttentionTarget> pool = TaskTargets();
+        if (pool.Count == 0)
+        {
+            Debug.LogWarning("[Task] No AttentionTargets with Include In Tasks in the scene.");
+            SetStatus("No task targets in this scene.");
+            return;
+        }
+        routine = StartCoroutine(Run(pool));
+    }
+
+    public void Abort()
+    {
+        if (routine == null) return;
+        StopCoroutine(routine);
+        routine = null;
+        SessionLogger.LogEvent("task_abort");
+        EndTask(aborted: true);
+    }
+
+    public List<AttentionTarget> TaskTargets() =>
+        AttentionTarget.All.Where(t => t != null && t.includeInTasks && t.Id != fixationTargetId).ToList();
+
+    private AttentionTarget FixationTarget() =>
+        string.IsNullOrEmpty(fixationTargetId) ? null
+            : AttentionTarget.All.FirstOrDefault(t => t != null && t.Id == fixationTargetId);
+
+    // ---------------- sequence ----------------
+
+    private IEnumerator Run(List<AttentionTarget> pool)
+    {
+        results.Clear();
+        OverallAccuracy = 0f;
+        EnsureRing();
+
+        SessionLogger logger = SessionLogger.Instance;
+        startedRecording = false;
+        if (recordWhileRunning && logger != null && logger.LoggingEnabled && !SessionLogger.IsRecording)
+        {
+            logger.StartRecording();
+            startedRecording = SessionLogger.IsRecording;
+        }
+
+        var rng = randomSeed != 0 ? new Random(randomSeed) : new Random();
+        var order = new List<AttentionTarget>();
+        for (int r = 0; r < repeats; r++)
+            order.AddRange(pool.OrderBy(_ => rng.Next()));
+
+        SessionLogger.LogEvent("task_start:" + taskName);
+        AttentionTarget fixation = FixationTarget();
+
+        for (int i = 0; i < order.Count; i++)
+        {
+            AttentionTarget target = order[i];
+            if (target == null) continue;
+            string trialId = "T" + (i + 1).ToString("00", CultureInfo.InvariantCulture);
+
+            // Rest: look back at the fixation point (if any).
+            CurrentTarget = null;
+            CurrentFixation = fixation;
+            SessionLogger.SetTrial("rest", taskName);
+            SessionLogger.SetInstructedTarget(fixation != null ? fixation.Id : "");
+            SessionLogger.LogEvent("rest_on");
+            SetStatus(string.Format(CultureInfo.InvariantCulture, "Trial {0}/{1}\n{2}",
+                i + 1, order.Count, fixation != null ? "Look at the blue ring" : "Get ready"));
+            yield return Wait(restSeconds);
+
+            // Cue.
+            CurrentFixation = null;
+            CurrentTarget = target;
+            SessionLogger.SetTrial(trialId, taskName);
+            SessionLogger.SetInstructedTarget(target.Id);
+            SessionLogger.LogEvent("cue_on:" + target.Id);
+            SetStatus(string.Format(CultureInfo.InvariantCulture, "Trial {0}/{1}\nLook at the orange ring", i + 1, order.Count));
+
+            var result = new TrialResult { TrialId = trialId, TargetId = target.Id };
+            float start = Time.unscaledTime;
+            double angleSum = 0;
+            while (Time.unscaledTime - start < holdSeconds)
+            {
+                yield return null;
+                if (target == null) break;
+                HeadSignal signal = HeadSignal.Instance;
+                if (signal == null) continue;
+                bool correct = signal.HeadTarget != null && signal.HeadTarget.Target == target;
+                float elapsed = Time.unscaledTime - start;
+                if (correct && float.IsNaN(result.Latency)) result.Latency = elapsed;
+                if (elapsed < settleSeconds) continue;
+                result.ScoredFrames++;
+                if (correct) result.CorrectFrames++;
+                HeadSignal.TargetState s = signal.Find(target.Id);
+                if (s != null) angleSum += s.Angle;
+            }
+            result.MeanAngle = result.ScoredFrames > 0 ? (float)(angleSum / result.ScoredFrames) : float.NaN;
+            results.Add(result);
+            SessionLogger.LogEvent("cue_off:" + target.Id);
+        }
+
+        routine = null;
+        EndTask(aborted: false);
+    }
+
+    private static IEnumerator Wait(float seconds)
+    {
+        float end = Time.unscaledTime + seconds;
+        while (Time.unscaledTime < end) yield return null;
+    }
+
+    private void EndTask(bool aborted)
+    {
+        CurrentTarget = null;
+        CurrentFixation = null;
+        if (cueRing != null) cueRing.enabled = false;
+        SessionLogger.SetTrial("", taskName);
+        SessionLogger.SetInstructedTarget("");
+
+        int scored = results.Sum(r => r.ScoredFrames);
+        OverallAccuracy = scored > 0 ? (float)results.Sum(r => r.CorrectFrames) / scored : 0f;
+        string summary = Summary(aborted);
+        if (!aborted)
+            SessionLogger.LogEvent("task_end:accuracy=" + OverallAccuracy.ToString("F3", CultureInfo.InvariantCulture));
+        Debug.Log("[Task] " + summary.Replace("\n", " | "));
+        SetStatus(summary + "\n\nPress " + startKey.ToString().ToUpperInvariant() + " to run again.");
+
+        if (startedRecording && SessionLogger.Instance != null)
+        {
+            // Let the final event row be written before closing.
+            if (isActiveAndEnabled) StartCoroutine(StopRecordingNextFrame());
+            else
+            {
+                SessionLogger.Instance.StopRecording();
+                startedRecording = false;
+            }
+        }
+        if (!aborted) Finished?.Invoke(this);
+    }
+
+    private IEnumerator StopRecordingNextFrame()
+    {
+        yield return null;
+        if (SessionLogger.Instance != null) SessionLogger.Instance.StopRecording();
+        startedRecording = false;
+    }
+
+    /// <summary>Overall and per-target results as text.</summary>
+    public string Summary(bool aborted = false)
+    {
+        var sb = new StringBuilder();
+        CultureInfo c = CultureInfo.InvariantCulture;
+        sb.Append(aborted ? "TASK ABORTED" : "TASK COMPLETE").Append('\n');
+        sb.AppendFormat(c, "Head target correct: {0:P0} of scored frames ({1} trials)", OverallAccuracy, results.Count);
+        var latencies = results.Where(r => !float.IsNaN(r.Latency)).Select(r => r.Latency).ToList();
+        if (latencies.Count > 0) sb.AppendFormat(c, "\nMedian time to correct: {0:F2} s", Median(latencies));
+        int n = 0;
+        foreach (var g in results.GroupBy(r => r.TargetId).OrderBy(g => g.Key))
+        {
+            int s = g.Sum(r => r.ScoredFrames);
+            float acc = s > 0 ? (float)g.Sum(r => r.CorrectFrames) / s : 0f;
+            sb.Append(n++ % 4 == 0 ? "\n" : "   ");
+            sb.AppendFormat(c, "{0} {1:P0}", g.Key, acc);
+        }
+        return sb.ToString();
+    }
+
+    private static float Median(List<float> v)
+    {
+        v.Sort();
+        int n = v.Count;
+        return n % 2 == 1 ? v[n / 2] : 0.5f * (v[n / 2 - 1] + v[n / 2]);
+    }
+
+    // ---------------- visuals ----------------
+
+    private void SetStatus(string text)
+    {
+        if (statusText != null) statusText.text = text;
+    }
+
+    private void EnsureRing()
+    {
+        if (cueRing != null) return;
+        var go = new GameObject("Task Cue Ring");
+        go.transform.SetParent(transform, false);
+        cueRing = go.AddComponent<LineRenderer>();
+        cueRing.useWorldSpace = false;
+        cueRing.loop = true;
+        cueRing.positionCount = 48;
+        cueRing.widthMultiplier = 0.02f;
+        cueRing.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+        cueRing.receiveShadows = false;
+        cueMaterial = HeadPoseText.CreateMaterial(cueColour, false, 0);
+        cueRing.sharedMaterial = cueMaterial;
+        for (int i = 0; i < cueRing.positionCount; i++)
+        {
+            float a = i * Mathf.PI * 2f / cueRing.positionCount;
+            cueRing.SetPosition(i, new Vector3(Mathf.Cos(a), Mathf.Sin(a), 0f));
+        }
+        cueRing.enabled = false;
+    }
+
+    private void PlaceRing(AttentionTarget target, Color colour)
+    {
+        Transform head = HeadSignal.Instance != null && HeadSignal.Instance.head != null
+            ? HeadSignal.Instance.head
+            : Camera.main != null ? Camera.main.transform : null;
+        Vector3 centre = target.AimPoint;
+        Transform t = cueRing.transform;
+        t.position = centre;
+        if (head != null)
+        {
+            Vector3 away = centre - head.position;
+            if (away.sqrMagnitude > 1e-6f) t.rotation = Quaternion.LookRotation(away, Vector3.up);
+            // Pull the ring slightly toward the viewer so it is not hidden inside the object.
+            t.position = centre - away.normalized * target.Radius;
+        }
+        float radius = target.Radius * 1.45f + 0.03f;
+        t.localScale = new Vector3(radius, radius, 1f);
+        cueRing.widthMultiplier = 0.015f + 0.004f * Mathf.Sin(Time.unscaledTime * 6f); // gentle pulse
+        cueMaterial.SetColor("_Color", colour);
+    }
+}

@@ -51,6 +51,7 @@ public static class HeadPoseTestSceneBuilder
         bootstrap.AddComponent<HeadPoseBootstrap>();
         new GameObject("Head Pose HUD").AddComponent<HeadPoseHud>();
         new GameObject("Session Logger").AddComponent<SessionLogger>(); // records only when L is pressed in Play
+        HeadSignalSceneBuilder.CreateHeadSignalRig(HeadSignalSceneBuilder.RoomBoardPosition, "FIXED BOX", 2);
 
         EditorSceneManager.SaveScene(scene, ScenePath);
         AddToBuildSettings();
@@ -66,7 +67,7 @@ public static class HeadPoseTestSceneBuilder
         EditorBuildSettings.scenes = scenes.ToArray();
     }
 
-    private static void CreateLight()
+    internal static void CreateLight()
     {
         GameObject go = new GameObject("Soft Directional Light");
         Light light = go.AddComponent<Light>();
@@ -77,7 +78,7 @@ public static class HeadPoseTestSceneBuilder
         go.transform.rotation = Quaternion.Euler(50f, -35f, 0f);
     }
 
-    private static void CreateFloor()
+    internal static void CreateFloor()
     {
         GameObject floor = GameObject.CreatePrimitive(PrimitiveType.Plane);
         floor.name = "Floor";
@@ -96,7 +97,7 @@ public static class HeadPoseTestSceneBuilder
         box.transform.localScale = new Vector3(0.8f, 0.8f, 0.8f);
         box.GetComponent<Renderer>().sharedMaterial =
             GetMaterial("FixedBox_SoftBlue", new Color(0.50f, 0.65f, 0.78f));
-        box.isStatic = true;
+        box.AddComponent<AttentionTarget>(); // not static: tinted per object
 
         GameObject stand = GameObject.CreatePrimitive(PrimitiveType.Cube);
         stand.name = "FIXED BOX Stand";
@@ -133,17 +134,24 @@ public static class HeadPoseTestSceneBuilder
         target.transform.position = position;
         target.transform.localScale = scale;
         target.GetComponent<Renderer>().sharedMaterial = GetMaterial(materialName, colour);
-        target.isStatic = true;
+        target.AddComponent<AttentionTarget>(); // not static: may move, tinted per object
         CreateLabel(label, position + Vector3.up * (scale.y * 0.5f + 0.25f), label);
     }
 
-    private static void CreateXROrigin()
+    /// <summary>
+    /// XR Origin → Camera Offset → Main Camera. simulatorEyeHeight is the
+    /// Camera Offset height used when there is no XR tracking origin (XR
+    /// Interaction Simulator); on a headset, floor tracking sets it to 0.
+    /// </summary>
+    internal static Camera CreateXROrigin(float simulatorEyeHeight = 0f)
     {
         GameObject originGo = new GameObject("XR Origin");
         XROrigin origin = originGo.AddComponent<XROrigin>();
 
         GameObject offsetGo = new GameObject("Camera Offset");
         offsetGo.transform.SetParent(originGo.transform, false);
+        offsetGo.transform.localPosition = new Vector3(0f, simulatorEyeHeight, 0f);
+        if (simulatorEyeHeight > 0f) origin.CameraYOffset = simulatorEyeHeight;
         origin.CameraFloorOffsetObject = offsetGo;
         // Floor origin: POS y is the real headset height and the virtual floor
         // matches the real one. XR Origin falls back if it is unsupported.
@@ -163,6 +171,7 @@ public static class HeadPoseTestSceneBuilder
         HeadPoseSceneSetup.AddHeadDriver(cameraGo);
 
         origin.Camera = camera;
+        return camera;
     }
 
     private static void CreateTasksBoard()
@@ -193,15 +202,15 @@ public static class HeadPoseTestSceneBuilder
             "7 Step closer / away");
     }
 
-    private static void CreateLabel(string name, Vector3 position, string text)
+    internal static void CreateLabel(string name, Vector3 position, string text, float characterSize = 0.035f)
     {
         GameObject label = new GameObject(name + " Label");
         label.transform.position = position;
         label.transform.rotation = Quaternion.LookRotation(position - Viewer);
-        AddText(label, 0.035f, TextAnchor.MiddleCenter, LabelColour, text);
+        AddText(label, characterSize, TextAnchor.MiddleCenter, LabelColour, text);
     }
 
-    private static void AddText(GameObject go, float characterSize, TextAnchor anchor,
+    internal static void AddText(GameObject go, float characterSize, TextAnchor anchor,
         Color colour, string text)
     {
         TextMesh mesh = go.AddComponent<TextMesh>();
@@ -216,7 +225,7 @@ public static class HeadPoseTestSceneBuilder
         style.Apply();
     }
 
-    private static Material GetMaterial(string name, Color colour)
+    internal static Material GetMaterial(string name, Color colour)
     {
         string path = MaterialFolder + "/" + name + ".mat";
         Material material = AssetDatabase.LoadAssetAtPath<Material>(path);
@@ -232,7 +241,7 @@ public static class HeadPoseTestSceneBuilder
         return material;
     }
 
-    private static void EnsureFolder(string parent, string child)
+    internal static void EnsureFolder(string parent, string child)
     {
         string path = parent + "/" + child;
         if (!AssetDatabase.IsValidFolder(path)) AssetDatabase.CreateFolder(parent, child);

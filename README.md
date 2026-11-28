@@ -26,7 +26,7 @@ It estimates the likely attended object; it does not measure eye gaze.
 | --- | --- | --- |
 | 1 | Head-pose acquisition, head-locked HUD, test room | Code done — on-headset checklist below to be ticked |
 | 1b | Per-frame CSV logger (shared schema) | Code done — optional, off by default; see `CURRENT_STATE.md` |
-| 2 | Head signal `H` — attention cone, angular velocity, dwell | — |
+| 2 | Head signal `H` — attention cone, angular velocity, dwell | Done in simulator + automated tests (branch `milestone-2-head-signal`); headset check pending |
 | 3 | Saliency `S` and motion `M` | — |
 | 4 | Behaviour `B`, fusion, smoothing, hysteresis | — |
 | 5 | Validation against Quest Pro gaze | — |
@@ -105,3 +105,84 @@ Keep the XR Origin stationary during tests 2–7: if the origin moves, POS chang
 | Green ray not visible | Scene view with Gizmos enabled (it is a debug ray, not drawn in the headset) |
 
 If a check still fails, capture the XR Plug-in Management settings and the Console output before debugging further.
+
+---
+
+## Module 2 — Head signal `H` / Milestone 2
+
+For every object marked as an **AttentionTarget**, each frame:
+
+```
+θ      angle between head forward and the direction to the object
+ρ      the object's angular radius, asin(r / d)
+align  1 − max(0, θ − ρ) / θ_cone   inside the cone (default θ_cone = 15°), else 0
+stab   1 when the head is slow (≤ 10 °/s), falling to 0.5 when fast (≥ 120 °/s)
+H      align × stab                  0 if the object is hidden behind others or > 10 m away
+```
+
+The object with the highest `H` is the **head target**; how long it has stayed the head target is its **dwell**.
+With *Report As Estimate* on (default), the head target is written as `est_target`, so this is the head-only
+estimator for experiment E1.
+
+### Scenes
+
+| Scene | What it tests |
+| --- | --- |
+| `HS_AngularGrid` | 17 spheres 3 m away at known head angles: centre, ±10/20/30/45° left–right, ±15/25° up–down, four 20° diagonals. Point at one and it becomes the head target. |
+| `HS_Spacing` | Six stations 60° apart. Five hold a pair of spheres 30/20/15/10/5° apart: with a 15° cone, pairs ≤ 15° apart compete. The sixth tests occlusion and range: `NEAR` hides `BEHIND`, `PEEK` is half hidden, `FAR` is beyond 10 m. |
+| `HeadPoseTest` | The Milestone 1 room; its six objects are now attention targets. |
+
+All three contain the full rig: XR Origin, HUD, Session Logger, **Head Signal** (HeadSignal, debug view, task).
+Rebuild the two `HS_` scenes with **Tools ▸ Head Pose ▸ Build Milestone 2 Test Scenes**.
+
+### Keys (Play mode)
+
+| Key | Action |
+| --- | --- |
+| **T** | Start / abort the instructed-look task |
+| **G** | Show / hide the head-signal view (cone ring, tint, H readouts) |
+| **U** | Show / hide the HUD (it can cover low targets) |
+| **L** | Start / stop a recording |
+| Right mouse + move, WASD/QE | Look and move with the XR Interaction Simulator (no headset) |
+
+**Head-signal view:** a faint ring marks the edge of the cone. The head target turns green, other objects in
+the cone amber. Objects near the cone show `H`, angle and dwell. Switch it off (G, or untick *Show On Start*
+on *Head Signal Debug View*) for real participant sessions.
+
+**Instructed-look task (T):** an orange ring cues one target at a time (3 s each, 2 rounds, random order).
+Between cues a blue ring marks the centre target. The status board then shows the score: how often the head
+target matched the cued target after a 1 s settle, per target, and the median time to reach it. With logging
+not *Off*, the task records itself. `trial_id`, `instructed_target` and the events `task_start`, `rest_on`,
+`cue_on:<id>`, `cue_off:<id>` and `task_end:accuracy=…` go into the log.
+
+### Logged columns
+
+`est_head_speed`, `est_head_target`, `est_head_target_dwell`, then for each target `est_H_<id>`,
+`est_theta_<id>` (degrees) and `est_dwell_<id>` (seconds). The target set is fixed when a recording starts.
+
+### Settings (select *Head Signal*)
+
+Cone half-angle, max distance, use angular size, occlusion check and mask, slow/fast head speed, moving floor,
+speed smoothing, minimum H, report as estimate.
+
+### Tests
+
+**Window ▸ General ▸ Test Runner** in Unity, or headless with Unity closed:
+
+```
+Tools/run_unity_tests.sh            # 34 edit-mode + 5 play-mode tests
+```
+
+Edit-mode tests cover the maths, HeadSignal behaviour (cone, size, occlusion, range, head speed, dwell,
+switching, log columns) and every scene: wiring, target angles, and that pointing at each target selects it.
+Play-mode tests run the scenes: the head target follows the camera, a full task with an automatic looker
+scores 100 % and writes a complete log, occlusion holds in play, and the cue ring surrounds the target.
+
+### Things to check in the headset
+
+1. In `HS_AngularGrid`, look at each sphere: it turns green and the HUD's `HEAD TARGET` line names it.
+2. Turn your head quickly: `H` drops (readouts and HUD), then recovers when you stop.
+3. Press **T** and follow the rings; the board should report a high score.
+4. In `HS_Spacing`, look at the 5° pair: both are amber/green (they compete). At the occlusion station, `BEHIND`
+   is never selected and `FAR` never turns green.
+
