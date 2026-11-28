@@ -35,8 +35,6 @@ then add a dated entry to the top of the change log.
 **Known issues / to do**
 - `productName` / `companyName` are still the URP template defaults.
 - `SampleScene` is in Build Settings; `TutorialInfo/` and `Readme.asset` are template leftovers.
-- Camera uses the legacy `UnityEngine.SpatialTracking.TrackedPoseDriver`; switch to the
-  Input System `TrackedPoseDriver` before adding controller input.
 - Android / standalone-Quest XR not configured (Link only).
 - Pose is only logged to the Console once per second — no data file yet.
 - For the 1b logger (found in the Milestone 1 review): `HeadPoseTracker` samples in
@@ -53,6 +51,17 @@ Input System 1.20 (active input handling: Input System only).
 ## Change log
 
 Newest first. One entry per change set; reference the commit when there is one.
+
+### 2026-11-28 — XR Interaction Simulator (test without a headset)
+- Copied the XRI 3.7.0 **XR Interaction Simulator** sample into
+  `Assets/Samples/XR Interaction Toolkit/3.7.0/` (standard Package Manager location).
+- Added `Editor/HeadPoseSimulatorSetup.cs` (runs on load, and from Tools ▸ Head Pose ▸
+  Set Up XR Simulator): spawns the simulator automatically in Play mode, **editor only**;
+  replaces the camera's legacy SpatialTracking `TrackedPoseDriver` with the Input System
+  `TrackedPoseDriver` (`<XRHMD>/centerEye*`), which follows both the simulated HMD and a real headset.
+- `HeadPoseTestSceneBuilder` now adds the Input System driver too.
+- Verified in the editor (2026-11-28): compiles, simulator spawns on Play and drives the HUD. Not yet checked in the headset.
+- Also committed Unity-generated settings from the 6000.6.2f1 editor (XRI/XR simulation/Composition Layers settings, OpenXR editor settings, quality-settings migration with 4× MSAA on PC, Unity Purchasing removed from the manifest).
 
 ### 2026-11-27 — Fix HUD text hidden behind its background
 - Milestone 1 code review. Bug: `AddComponent<HeadPoseText>()` runs `OnEnable → Apply()`

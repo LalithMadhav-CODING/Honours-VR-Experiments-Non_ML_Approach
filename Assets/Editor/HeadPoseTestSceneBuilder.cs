@@ -7,7 +7,6 @@ using Unity.XR.CoreUtils;
 using UnityEngine;
 using UnityEngine.Rendering;
 using UnityEngine.SceneManagement;
-using UnityEngine.SpatialTracking;
 
 /// <summary>
 /// One-click scene builder for Milestone 1. Creates a calm, readable VR test
@@ -159,10 +158,8 @@ public static class HeadPoseTestSceneBuilder
         camera.nearClipPlane = 0.1f;
         cameraGo.AddComponent<AudioListener>();
 
-        TrackedPoseDriver driver = cameraGo.AddComponent<TrackedPoseDriver>();
-        driver.SetPoseSource(TrackedPoseDriver.DeviceType.GenericXRDevice, TrackedPoseDriver.TrackedPose.Center);
-        driver.trackingType = TrackedPoseDriver.TrackingType.RotationAndPosition;
-        driver.updateType = TrackedPoseDriver.UpdateType.UpdateAndBeforeRender;
+        // Input System driver: follows a real headset and the XR Interaction Simulator.
+        HeadPoseSimulatorSetup.AddHeadDriver(cameraGo);
 
         origin.Camera = camera;
     }

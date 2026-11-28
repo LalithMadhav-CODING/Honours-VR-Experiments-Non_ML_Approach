@@ -1,0 +1,152 @@
+#if UNITY_EDITOR
+using UnityEditor;
+using UnityEditor.SceneManagement;
+using UnityEngine;
+using UnityEngine.InputSystem;
+using UnityEngine.SceneManagement;
+using InputSystemTrackedPoseDriver = UnityEngine.InputSystem.XR.TrackedPoseDriver;
+using LegacyTrackedPoseDriver = UnityEngine.SpatialTracking.TrackedPoseDriver;
+
+/// <summary>
+/// Lets the test scene run without a headset, using the XR Interaction
+/// Simulator (keyboard + mouse drive a simulated HMD and controllers).
+///
+/// Runs once automatically after scripts compile, and again from
+/// Tools ▸ Head Pose ▸ Set Up XR Simulator. It:
+///  1. Turns on "instantiate simulator automatically" (editor only) in
+///     Project Settings ▸ XR Plug-in Management ▸ XR Interaction Toolkit.
+///  2. Replaces the camera's legacy SpatialTracking TrackedPoseDriver with the
+///     Input System TrackedPoseDriver. The simulator creates Input System
+///     devices, which the legacy driver cannot see; the new driver reads both
+///     the simulated HMD and a real headset over OpenXR.
+/// </summary>
+[InitializeOnLoad]
+public static class HeadPoseSimulatorSetup
+{
+    private const string ScenePath = "Assets/Scenes/HeadPoseTest.unity";
+    private const string SettingsPath = "Assets/XRI/Settings/Resources/XRDeviceSimulatorSettings.asset";
+    private const string SimulatorPrefabPath =
+        "Assets/Samples/XR Interaction Toolkit/3.7.0/XR Interaction Simulator/XR Interaction Simulator.prefab";
+
+    static HeadPoseSimulatorSetup()
+    {
+        EditorApplication.delayCall += () =>
+        {
+            if (!EditorApplication.isPlayingOrWillChangePlaymode)
+                Run(false);
+        };
+    }
+
+    [MenuItem("Tools/Head Pose/Set Up XR Simulator")]
+    private static void RunFromMenu() => Run(true);
+
+    private static void Run(bool verbose)
+    {
+        bool settingsChanged = ConfigureSimulatorSettings(verbose);
+        bool sceneChanged = UpgradeSceneCameraDriver(verbose);
+        if (settingsChanged || sceneChanged)
+            Debug.Log("[HeadPose] XR Simulator ready: press Play without a headset; " +
+                      "hold right mouse to look, WASD/QE to move.");
+        else if (verbose)
+            Debug.Log("[HeadPose] XR Simulator already set up.");
+    }
+
+    private static bool ConfigureSimulatorSettings(bool verbose)
+    {
+        GameObject prefab = AssetDatabase.LoadAssetAtPath<GameObject>(SimulatorPrefabPath);
+        if (prefab == null)
+        {
+            if (verbose)
+                Debug.LogWarning("[HeadPose] Simulator prefab not found at " + SimulatorPrefabPath +
+                                 ". Import it via Package Manager ▸ XR Interaction Toolkit ▸ Samples ▸ XR Interaction Simulator.");
+            return false;
+        }
+
+        Object settings = AssetDatabase.LoadMainAssetAtPath(SettingsPath);
+        if (settings == null)
+        {
+            if (verbose) Debug.LogWarning("[HeadPose] " + SettingsPath + " not found.");
+            return false;
+        }
+
+        // The settings' C# properties are internal, so set the serialized fields.
+        SerializedObject so = new SerializedObject(settings);
+        SerializedProperty auto = so.FindProperty("m_AutomaticallyInstantiateSimulatorPrefab");
+        SerializedProperty editorOnly = so.FindProperty("m_AutomaticallyInstantiateInEditorOnly");
+        SerializedProperty classic = so.FindProperty("m_UseClassic");
+        SerializedProperty prefabProp = so.FindProperty("m_SimulatorPrefab");
+        if (auto == null || editorOnly == null || classic == null || prefabProp == null)
+        {
+            Debug.LogWarning("[HeadPose] XRDeviceSimulatorSettings fields have changed; set them by hand in " +
+                             "Project Settings ▸ XR Plug-in Management ▸ XR Interaction Toolkit.");
+            return false;
+        }
+
+        if (auto.boolValue && editorOnly.boolValue && !classic.boolValue &&
+            prefabProp.objectReferenceValue == prefab)
+            return false;
+
+        auto.boolValue = true;
+        editorOnly.boolValue = true; // never spawn the simulator in a headset build
+        classic.boolValue = false;
+        prefabProp.objectReferenceValue = prefab;
+        so.ApplyModifiedPropertiesWithoutUndo();
+        AssetDatabase.SaveAssetIfDirty(settings);
+        return true;
+    }
+
+    private static bool UpgradeSceneCameraDriver(bool verbose)
+    {
+        Scene scene = SceneManager.GetSceneByPath(ScenePath);
+        bool openedHere = false;
+        if (!scene.IsValid() || !scene.isLoaded)
+        {
+            if (AssetDatabase.LoadAssetAtPath<SceneAsset>(ScenePath) == null) return false;
+            scene = EditorSceneManager.OpenScene(ScenePath, OpenSceneMode.Additive);
+            openedHere = true;
+        }
+
+        bool changed = false;
+        foreach (GameObject root in scene.GetRootGameObjects())
+        {
+            foreach (Camera cam in root.GetComponentsInChildren<Camera>(true))
+            {
+                if (!cam.CompareTag("MainCamera")) continue;
+                if (cam.GetComponent<InputSystemTrackedPoseDriver>() != null) continue;
+                if (scene.isDirty && !openedHere)
+                {
+                    Debug.LogWarning("[HeadPose] Save HeadPoseTest first, then run Tools ▸ Head Pose ▸ Set Up XR Simulator.");
+                    return false;
+                }
+
+                LegacyTrackedPoseDriver legacy = cam.GetComponent<LegacyTrackedPoseDriver>();
+                if (legacy != null) Object.DestroyImmediate(legacy, true);
+                AddHeadDriver(cam.gameObject);
+                changed = true;
+            }
+        }
+
+        if (changed) EditorSceneManager.SaveScene(scene);
+        if (openedHere) EditorSceneManager.CloseScene(scene, true);
+        return changed;
+    }
+
+    /// <summary>
+    /// Input System TrackedPoseDriver bound to the generic XR HMD centre eye.
+    /// Works for a real headset over OpenXR and for the simulated HMD.
+    /// </summary>
+    public static InputSystemTrackedPoseDriver AddHeadDriver(GameObject cameraGo)
+    {
+        InputSystemTrackedPoseDriver driver = cameraGo.AddComponent<InputSystemTrackedPoseDriver>();
+        driver.trackingType = InputSystemTrackedPoseDriver.TrackingType.RotationAndPosition;
+        driver.updateType = InputSystemTrackedPoseDriver.UpdateType.UpdateAndBeforeRender;
+        driver.positionInput = new InputActionProperty(new InputAction(
+            "Head Position", InputActionType.Value, "<XRHMD>/centerEyePosition", expectedControlType: "Vector3"));
+        driver.rotationInput = new InputActionProperty(new InputAction(
+            "Head Rotation", InputActionType.Value, "<XRHMD>/centerEyeRotation", expectedControlType: "Quaternion"));
+        driver.trackingStateInput = new InputActionProperty(new InputAction(
+            "Head Tracking State", InputActionType.Value, "<XRHMD>/trackingState", expectedControlType: "Integer"));
+        return driver;
+    }
+}
+#endif
