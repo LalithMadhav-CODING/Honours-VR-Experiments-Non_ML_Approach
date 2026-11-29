@@ -6,17 +6,26 @@ then add a dated entry to the top of the change log.
 
 ---
 
-## Snapshot (as of 2026-11-29, branch `milestone-3-saliency-motion`)
+## Snapshot (as of 2026-11-29, branch `milestone-4-behaviour-fusion`)
 
-**Active milestone:** 3 — saliency `S` (code done, tests pass; headset check pending). Next: Milestone 4.
+**Active milestone:** 4 — behaviour `B` + fusion (branch created, not started). Milestone 3 is done in code
+and pushed (`milestone-3-saliency-motion`, not yet merged into `main`); its headset check is still pending.
+
+**Branches and folders** (separate clones under `D:\Unity`):
+
+| Folder | Branch |
+| --- | --- |
+| `Honours-VR-Experiments-Non_ML_Approach` | `main` (Milestone 2 merged) |
+| `Honours-VR-Experiments-Non_ML_Approach-milestone-3-saliency-motion` | `milestone-3-saliency-motion` |
+| `Honours-VR-Experiments-Non_ML_Approach-milestone-4-behaviour-fusion` | `milestone-4-behaviour-fusion` (from Milestone 3) |
 
 | # | Milestone | State |
 | --- | --- | --- |
-| 1 | Head-pose acquisition, head-locked HUD, test room | Code reviewed; HUD text bug fixed (2026-11-27). **On-headset checklist not yet run.** |
-| 1b | Per-frame CSV logger (shared schema, `PLAN.md` §4) | Done; verified in the editor and by play-mode tests (72 Hz, complete rows) |
+| 1 | Head-pose acquisition, head-locked HUD, test room | Done; exercised in the Milestone 2 headset run (2026-11-28: tracking, controls, recordings worked). README checklist not formally ticked. |
+| 1b | Per-frame CSV logger (shared schema, `PLAN.md` §4) | Done; verified in the editor, by play-mode tests and in the headset run (71.8 Hz, complete rows) |
 | 2 | Head signal `H` | Done and run on the Quest 2 (2026-11-28). Fixes from that run (eye height, HeadPoseTest rig) not re-run on the headset. |
 | 3 | Saliency `S` (size, contrast ×2 methods, motion, importance) | Code done; 73 automated tests pass (3 rendered-contrast tests need a GPU). **Not yet run on the headset.** |
-| 4 | Behaviour `B`, fusion | Not started |
+| 4 | Behaviour `B`, fusion | Not started (scope in `PLAN.md` §3) |
 | 5 | Quest Pro validation | Not started |
 | 6 | EEG integration | Not started |
 
@@ -28,10 +37,12 @@ then add a dated entry to the top of the change log.
 - `HeadPoseTest` scene: XR Origin → Camera Offset → Main Camera with Tracked Pose Driver,
   fixed box, five direction targets, tasks board, head-locked HUD.
 
-**Not verified**
-- Behaviour inside the headset over Quest Link (README acceptance checklist) —
-  in particular that the HUD numbers are now readable and that the camera follows
-  head rotation after the XR-simulator fix (2026-11-28).
+**Not verified on the headset (to do next time it is connected)**
+- Milestone 3: `HS_Saliency` checks (README Module 3), one recording with each contrast method, frame rate
+  with *Rendered* on.
+- Simulator auto-add: with the Quest on Link the Console should say "Headset active" and no simulator is added;
+  also the Link app running with the Quest unplugged.
+- Milestone 2 follow-up fixes: eye-height calibration, `HeadPoseTest` rig height.
 
 **Known issues / to do**
 - XR Interaction Simulator has no XR tracking origin, so the camera height is the authored Camera Offset
@@ -52,6 +63,16 @@ Input System 1.20 (active input handling: Input System only).
 ## Change log
 
 Newest first. One entry per change set; reference the commit when there is one.
+
+### 2026-11-29 — Milestone 4 branch; plan updated with the approach document's gaps
+- Pushed `milestone-3-saliency-motion` (no PR). Created `milestone-4-behaviour-fusion` from it, pushed, cloned
+  into its own folder (`Library` copied from the Milestone 3 folder for a fast first open).
+- `PLAN.md`: behaviour cues (hand approach, interaction history), switch cooldown, separate
+  `EstimatedAttentionTarget` / `EstimatedIntent` outputs, Milestone 4 scope (five-object room, eyes-only /
+  look-and-reach / look-without-acting tasks), precision / recall / F1, EEG-alone baseline, explicit
+  ground-truth protocol for E4, shared-schema open item. Fixed "EEG fusion (Milestone 5)" → 6.
+- This file: snapshot for the new branch, folders, headset to-do list; Milestone 1 / 1b status updated from
+  the 2026-11-28 headset run.
 
 ### 2026-11-29 — No-headset camera control restored (simulator added automatically)
 - Reported by the user: no camera control in Play without a headset. Cause: since 2026-11-28
