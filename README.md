@@ -6,7 +6,7 @@ gaze estimation identifies *which object* the player is attending to, EEG motor 
 This repository is the **non-ML** gaze side: a software-only, hand-weighted attention estimator that runs on a headset **without eye tracking**. For each object it combines head alignment, object saliency, motion/novelty and behavioural cues:
 
 ```
-A_i = w_h·H_i + w_s·S_i + w_m·M_i + w_b·B_i
+A_i = w_h·H_i + w_s·S_i + w_b·B_i        S_i = size + contrast + motion + game importance
 ```
 
 It estimates the likely attended object; it does not measure eye gaze.
@@ -14,7 +14,7 @@ It estimates the likely attended object; it does not measure eye gaze.
 - **Plan, milestones, experiments and the shared logging schema:** [`PLAN.md`](PLAN.md)
 - **Current state and change log:** [`CURRENT_STATE.md`](CURRENT_STATE.md)
 - **ML approach** (learned gaze predictor, same inputs and log format): [Honours-VR-Experiments-ML_Approach](https://github.com/LalithMadhav-CODING/Honours-VR-Experiments-ML_Approach)
-- **In Unity:** when the project opens, the Inspector shows the **project guide** (`Assets/Readme.asset`: how the scenes run, tasks for each milestone, where data goes) and the Hierarchy lists the three test scenes (`HeadPoseTest` loaded, `HS_AngularGrid` / `HS_Spacing` unloaded — load one at a time).
+- **In Unity:** when the project opens, the Inspector shows the **project guide** (`Assets/Readme.asset`: how the scenes run, tasks for each milestone, where data goes) and the Hierarchy lists the test scenes (`HeadPoseTest` loaded, `HS_AngularGrid` / `HS_Spacing` / `HS_Saliency` unloaded — load one at a time).
 
 | Device | Role |
 | --- | --- |
@@ -28,7 +28,7 @@ It estimates the likely attended object; it does not measure eye gaze.
 | 1 | Head-pose acquisition, head-locked HUD, test room | Code done — on-headset checklist below to be ticked |
 | 1b | Per-frame CSV logger (shared schema) | Code done — optional, off by default; see `CURRENT_STATE.md` |
 | 2 | Head signal `H` — attention cone, angular velocity, dwell | Done — verified on the Quest 2 (2026-11-28; results in `CURRENT_STATE.md`); eye-height / HeadPoseTest fixes from that run not re-run on the headset |
-| 3 | Saliency `S` and motion `M` | — |
+| 3 | Saliency `S`: size, contrast (two methods), motion, game importance | Code done; all 73 automated tests pass (3 need a GPU) — **not yet run on the headset** |
 | 4 | Behaviour `B`, fusion, smoothing, hysteresis | — |
 | 5 | Validation against Quest Pro gaze | — |
 | 6 | EEG motor-imagery integration | — |
@@ -183,7 +183,7 @@ speed smoothing, minimum H, report as estimate.
 **Window ▸ General ▸ Test Runner** in Unity, or headless with Unity closed:
 
 ```
-Tools/run_unity_tests.sh            # 34 edit-mode + 6 play-mode tests
+Tools/run_unity_tests.sh            # all edit-mode + play-mode tests (GPU=1 also runs the rendered-contrast tests)
 ```
 
 Edit-mode tests cover the maths, HeadSignal behaviour (cone, size, occlusion, range, head speed, dwell,
@@ -208,6 +208,7 @@ SessionLogs/<participant>/<participant>_<session>_<yyyyMMdd-HHmmss>/
 | Milestone 1 — head pose | Nothing written. `HeadPoseTracker` prints `HEAD POSE \| ...` to the Console once per second (debug only). | `Assets/Scripts/HeadPose*.cs`, `Assets/Scenes/HeadPoseTest.unity` |
 | Milestone 1b — logger | `frames.csv` with 48 base columns: IDs, head position / quaternion / forward / angular velocity, both controllers, `est_target`, `est_conf`, `gaze_*` (Quest Pro only, blank on Quest 2), `instructed_target`, `event`; plus `session.json`. | `Assets/Scripts/SessionLogger.cs`, `SessionLogColumns.cs`, `Assets/Editor/SessionLog*.cs`, `Tools/check_session_log.py` |
 | Milestone 2 — head signal `H` | Same files, plus `est_head_speed`, `est_head_target`, `est_head_target_dwell` and `est_H_/est_theta_/est_dwell_<target>`; `est_target` = head target. The task fills `trial_id`, `instructed_target` and its events. | `Assets/Scripts/Attention/`, `Assets/Scenes/HS_*.unity`, `Assets/Tests/`, `Tools/run_unity_tests.sh` |
+| Milestone 3 — saliency `S` | In scenes with a *Saliency Signal* (`HS_Saliency`): `est_S_top`, `est_S_contrast_method`, and per target `est_S_`, `est_S_visible_`, `est_S_size_`, `est_S_contrast_`, `est_S_motion_`, `est_S_importance_`; events `saliency_config:…`, `motion_onset:<id>`, `appear:<id>`, `importance:<id>=…`, `contrast_method:…`. | `Assets/Scripts/Attention/Saliency*.cs`, `RenderedContrastCamera.cs`, `Assets/Settings/TargetImportance.asset`, `Assets/Scenes/HS_Saliency.unity` |
 
 Check a recording with `python3 Tools/check_session_log.py "D:\Unity\SessionLogs"` (newest recording), or browse
 them in **Tools ▸ Head Pose ▸ Session Logs**.
@@ -220,3 +221,58 @@ them in **Tools ▸ Head Pose ▸ Session Logs**.
 4. In `HS_Spacing`, look at the 5° pair: both are amber/green (they compete). At the occlusion station, `BEHIND`
    is never selected and `FAR` never turns green.
 
+---
+
+## Module 3 — Saliency `S` / Milestone 3
+
+How much each object is likely to draw the eye, from four factors, each 0–1. Every **visible** object is scored
+(within ±50° × ±47° of head forward, in range, not hidden), not only those in the head cone; the others score 0.
+
+```
+size        S_size       = 1 − exp(−angular diameter / 10°)                          5° → 0.39, 10° → 0.63, 30° → 0.95
+contrast    S_contrast   = max(Michelson luminance contrast, ΔE*ab / 100) against the background
+motion      S_motion     = max(1 − exp(−(sideways + 2 × approach) / 15 °/s), onset)  object's own velocity, not head turns
+                           onset = exp(−t / 0.7 s) after the object starts moving (after ≥ 0.5 s still), appears or jumps
+importance  S_importance = importance table entry for the object's category (else its own Importance);
+                           game code can change it: AttentionTarget.SetImportance(v)
+S           = (0.2·size + 0.3·contrast + 0.3·motion + 0.2·importance) / Σw        weights normalised to sum to 1
+```
+
+### Contrast method — choose before a run
+
+Select **Head Signal ▸ Saliency Signal ▸ Contrast Method**. The two methods measure the same thing differently,
+so only one feeds `S` at a time; the choice is written to every row (`est_S_contrast_method`) and to the
+`saliency_config` event at recording start.
+
+| Method | How | Good | Limits |
+| --- | --- | --- | --- |
+| **Material** (default) | Object's material colour (base + emission) vs. the first surface behind it on the line from the head through its centre (or the camera background). | Exact, repeatable, cheap; unit-testable. | Ignores lighting, shading and textures — make "bright" objects bright with emission. |
+| **Rendered** | A hidden 128 × 128 camera renders the view from the head every 3rd frame (110° FOV, HDR, read back asynchronously); the object's inner disc is compared with a ring around it. HUD, debug readouts, cue rings and arrows are hidden, and the debug tint is lifted, while the image is taken. | Includes lighting and shading — what is actually on screen. | Needs a GPU (falls back to Material under `-nographics`); objects are treated as discs; a few frames' latency. The first 4 images / 0.5 s are ignored (`rendered_pending` in the log) because the editor draws not-yet-compiled shaders in placeholder colours. |
+
+### Scene `HS_Saliency`
+
+Four stations 30° apart in front of you, each a pair of spheres (top / bottom) in front of a grey wall. The two
+spheres of a pair differ in **one** factor only:
+
+| Station | Top | Bottom |
+| --- | --- | --- |
+| SIZE (−45°) | `SZ_SMALL` 0.15 m | `SZ_LARGE` 0.45 m |
+| CONTRAST (−15°) | `CT_LOW` wall grey | `CT_HIGH` emissive yellow |
+| MOTION (+15°) | `MO_STILL` | `MO_MOVING` — sideways ±0.35 m, 3 s moving / 3 s still |
+| IMPORTANCE (+45°) | `IM_LOW` category *decor* (0.1) | `IM_HIGH` category *key* (0.8) — look identical |
+
+Rebuild it with **Tools ▸ Head Pose ▸ Build Milestone 3 Test Scene**. The importance table is
+`Assets/Settings/TargetImportance.asset` (enemy 1.0, key 0.8, door 0.6, neutral 0.3, decor 0.1 — the doc's
+illustrative values); a category not in it uses the target's own *Importance*.
+
+With the debug view on (G / Y), readouts show a second line: `S 0.42  z0.30 c0.50 m0.00 i0.80`
+(S, then size, contrast, motion, importance).
+
+### Things to check in the headset
+
+1. Face each station: the readouts' `z`, `c`, `m`, `i` differ between top and bottom only for that station's factor.
+2. MOTION: `m` of `MO_MOVING` rises while it moves, jumps to 1 when it starts after a pause, and falls to 0 while
+   it is still. Turning your head does not raise `m` for any object.
+3. Switch *Contrast Method* to **Rendered**, press Play again: `c` of `CT_LOW` rises a little (its shading now
+   counts), `CT_HIGH` stays high. Record with each method (A / L) and compare `est_S_contrast_*`.
+4. The HUD and debug readouts never flicker (they are hidden only while the contrast image renders).

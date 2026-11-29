@@ -33,14 +33,18 @@ written to the log for offline scoring only.
 For every candidate object *i*, each frame:
 
 ```
-A_i = w_h·H_i + w_s·S_i + w_m·M_i + w_b·B_i        all terms in [0, 1]
+A_i = w_h·H_i + w_s·S_i + w_b·B_i        all terms in [0, 1]
+S_i = (w_size·S_size + w_contrast·S_contrast + w_motion·S_motion + w_importance·S_importance) / Σw
 ```
+
+Motion and novelty, first planned as a separate term `M`, are the motion factor of `S` (decided 2026-11-29,
+following the four saliency factors of the approach document). Each factor is logged on its own, so `M` can
+still be given its own weight in the fusion (Milestone 4) or the ablations.
 
 | Term | Meaning | Source |
 | --- | --- | --- |
 | `H_i` head alignment | `1 - θ_i / θ_cone`, where `θ_i` is the angle between head forward and the direction to the object; 0 outside the cone. Modulated by head stability (low angular velocity → higher). | XR camera pose |
-| `S_i` saliency | Object-level: brightness/contrast vs. background, screen-space size, distance. Read from Unity, no image model. | Renderer / bounds |
-| `M_i` motion & novelty | Object speed, recent appearance, entering the view cone, flashing. Decays over time. | Object velocity / events |
+| `S_i` saliency | Four factors per visible object (not only in the cone): **size** (angular diameter), **contrast** (luminance / colour vs. background; two methods, chosen per run: *Material* = material colour vs. the surface behind, *Rendered* = pixels of a small image rendered from the head), **motion** (object's own angular speed, approach weighted ×2, onset boost when it starts moving / appears), **game importance** (per-category table, changeable from game state). No image model. | Renderer / bounds / materials, object velocity, importance table |
 | `B_i` behaviour | Controller ray alignment (low weight), walking direction, proximity, recent interaction. | Controllers, XR Origin |
 
 **Target selection:** highest `A_i` above a confidence threshold, held for a
@@ -63,7 +67,7 @@ target held stable over the EEG classification window.
 | 1 | **Head-pose acquisition** — live position, rotation, forward; head-locked HUD; test room | `HeadPoseTest` scene, `HeadPoseTracker`, `HeadPoseHud` | **Code done; on-headset checklist in README still to be ticked** |
 | 1b | **Data logger** — per-frame CSV in the shared schema (§4); session/participant IDs | `SessionLogger`, `SessionLogs/` output | Code done (off by default) |
 | 2 | **Head signal `H`** — angular velocity, attention cone, angular distance to each tagged object, dwell | `AttentionTarget` component, `HeadSignal`, cone gizmo | **Done** — verified on Quest 2 2026-11-28 (E1 head-only results in `CURRENT_STATE.md`) |
-| 3 | **Saliency `S` + motion `M`** — object-level features, novelty events | `SaliencySignal`, `MotionSignal` | — |
+| 3 | **Saliency `S`** — size, contrast (Material / Rendered, selectable), motion + onset, game importance | `SaliencySignal`, `RenderedContrastCamera`, `TargetImportanceTable`, `HS_Saliency` scene | **Code done** (2026-11-29), tests pass; not yet run on the headset |
 | 4 | **Behaviour `B` + fusion** — controller/movement cues, weighted score, smoothing, hysteresis; debug overlay showing scores | `AttentionEstimator` | — |
 | 5 | **Validation on Quest Pro** — log reference gaze alongside the estimator | Scored recordings, accuracy report | — |
 | 6 | **EEG integration** — timestamp sync, target + intention fusion, game actions | `IntentController` | — |
@@ -80,7 +84,7 @@ One row per rendered frame, CSV, UTF-8, invariant culture (`.` decimal).
 | IDs | `participant_id, session_id, trial_id, task, frame, t_unity, t_unix_ms` |
 | Head | `head_px, head_py, head_pz, head_qx, head_qy, head_qz, head_qw, head_fx, head_fy, head_fz, head_angvel_x, head_angvel_y, head_angvel_z` |
 | Controllers | `ctrlL_*`, `ctrlR_*` (position, rotation, tracked flag) |
-| Estimator | `est_target, est_conf, est_A_<object>…` (and the `H/S/M/B` terms per object) |
+| Estimator | `est_target, est_conf, est_A_<object>…` (and the `H/S/B` terms per object; `S` also per factor: `est_S_size_/contrast_/motion_/importance_<object>`) |
 | Reference gaze (Quest Pro only, blank otherwise) | `gaze_valid, gaze_ox, gaze_oy, gaze_oz, gaze_dx, gaze_dy, gaze_dz, gaze_hit_object` |
 | Ground truth for instructed tasks | `instructed_target` |
 | Events | `event` (stimulus onset, interaction, EEG decision…) |
@@ -94,8 +98,8 @@ Store quaternions as the primary orientation; Euler angles are for display only.
 | ID | Question | Conditions | Main metrics |
 | --- | --- | --- | --- |
 | E1 | How good is head direction alone? | `H` only | Object accuracy vs. instructed target, top-3 accuracy |
-| E2 | Does saliency help? | `H + S` | Δ accuracy over E1 |
-| E3 | Do motion and behaviour help? | `H + S + M + B` | Δ accuracy over E2; peripheral-stimulus reaction time |
+| E2 | Does saliency help? | `H + S` (and per factor; Material vs. Rendered contrast) | Δ accuracy over E1 |
+| E3 | Does behaviour help? | `H + S + B` | Δ accuracy over E2; peripheral-stimulus reaction time |
 | E4 | How close to real gaze? | All variants vs. Quest Pro gaze | Angular error (°), object agreement, selection latency, false selections |
 | E5 | Fusion with EEG | Estimator + MI classifier | Successful actions, false activations |
 | E6 | Full control vs. baselines | Estimator+EEG vs. controller vs. Quest Pro gaze+EEG | Completion time, errors, workload (NASA-TLX), usability (SUS) |

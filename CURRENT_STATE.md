@@ -6,16 +6,16 @@ then add a dated entry to the top of the change log.
 
 ---
 
-## Snapshot (as of 2026-11-28, Milestone 2 branch)
+## Snapshot (as of 2026-11-29, branch `milestone-3-saliency-motion`)
 
-**Active milestone:** 2 — head signal `H` (done on branch `milestone-2-head-signal`; headset check pending). Next: Milestone 3.
+**Active milestone:** 3 — saliency `S` (code done, tests pass; headset check pending). Next: Milestone 4.
 
 | # | Milestone | State |
 | --- | --- | --- |
 | 1 | Head-pose acquisition, head-locked HUD, test room | Code reviewed; HUD text bug fixed (2026-11-27). **On-headset checklist not yet run.** |
 | 1b | Per-frame CSV logger (shared schema, `PLAN.md` §4) | Done; verified in the editor and by play-mode tests (72 Hz, complete rows) |
-| 2 | Head signal `H` | Done: 3 test scenes, task runner, 39 automated tests passing. **Not yet tried in the headset.** |
-| 3 | Saliency `S`, motion `M` | Not started |
+| 2 | Head signal `H` | Done and run on the Quest 2 (2026-11-28). Fixes from that run (eye height, HeadPoseTest rig) not re-run on the headset. |
+| 3 | Saliency `S` (size, contrast ×2 methods, motion, importance) | Code done; 73 automated tests pass (3 rendered-contrast tests need a GPU). **Not yet run on the headset.** |
 | 4 | Behaviour `B`, fusion | Not started |
 | 5 | Quest Pro validation | Not started |
 | 6 | EEG integration | Not started |
@@ -52,6 +52,39 @@ Input System 1.20 (active input handling: Input System only).
 ## Change log
 
 Newest first. One entry per change set; reference the commit when there is one.
+
+### 2026-11-29 — Milestone 3: saliency `S` (branch `milestone-3-saliency-motion`)
+- `Scripts/Attention/SaliencySignal.cs`: `S_i` for every visible target (±50° × ±47° of head forward, 10 m, not
+  hidden) from four factors, weights normalised to sum to 1 (default 0.2 / 0.3 / 0.3 / 0.2):
+  size `1 − exp(−d/10°)`; contrast `max(Michelson, ΔE/100)`; motion `max(1 − exp(−(sideways + 2·approach)/15 °/s), onset)`
+  from the object's own velocity (head turns never count; jumps > 20 m/s are appearances, not speed);
+  importance from `TargetImportanceTable` by category, else the target's value, overridable at run time
+  (`AttentionTarget.SetImportance`, logged). Motion/novelty (`M` in the plan) is now the motion factor of `S`.
+- **Two contrast methods, selectable before a run** (*Contrast Method* on the Saliency Signal), since only one
+  can feed `S`: *Material* (material base + emission vs. the first surface behind the target, ray cast; ignores
+  lighting) and *Rendered* (`RenderedContrastCamera`: hidden 128² HDR camera at the head every 3rd frame, async
+  readback, target disc vs. surrounding ring; HUD / readouts / LineRenderers hidden and the debug tint lifted
+  while it renders). Rendered falls back to Material without a GPU. The first 4 images / 0.5 s are ignored:
+  on a cold shader cache the editor renders not-yet-compiled shaders in placeholder colours (found in testing:
+  images 1–2 wrong, `ShaderUtil.anythingCompiling` stays false, so it cannot be detected; forcing synchronous
+  compilation did not help).
+- Logged: `est_S_top`, `est_S_contrast_method` (`material` / `rendered` / `rendered_pending` / `material_fallback`),
+  per target `est_S_`, `est_S_visible_`, `est_S_size_`, `est_S_contrast_`, `est_S_motion_`, `est_S_importance_`;
+  events `saliency_config:…` (method, weights, scales) at recording start, `motion_onset:` / `appear:`,
+  `importance:`, `contrast_method:`.
+- Occlusion test moved from `HeadSignal` into `AttentionVisibility` (shared, unchanged behaviour).
+- Debug view readouts add `S … z c m i`; readouts carry `ExcludeFromSaliency`.
+- New scene `HS_Saliency` (`Editor/SaliencySceneBuilder.cs`, Tools ▸ Head Pose ▸ Build Milestone 3 Test Scene):
+  four stations of top/bottom pairs differing in one factor each (SIZE, CONTRAST, MOTION with `SaliencyMover`,
+  IMPORTANCE); `Assets/Settings/TargetImportance.asset` (enemy 1.0, key 0.8, door 0.6, neutral 0.3, decor 0.1).
+  Added to Build Settings.
+- `Tools/run_unity_tests.sh`: runs from WSL with the Windows editor; `GPU=1` drops `-nographics` so the
+  rendered tests run; skipped tests are no longer printed as FAIL.
+- Docs: README Module 3, `PLAN.md` (estimator, milestone 3, E2/E3, schema), project guide (`Readme.asset`; also
+  corrected "HS_ scenes: logging is Off" — they log every frame).
+- Verified (Unity 6000.6.2f1, Windows, from WSL): edit mode 64/65 pass + 1 skipped (the no-GPU fallback test),
+  play mode 8/8, with the GPU and a **cold shader cache**; under `-nographics` 63 + 7 pass and the 3 rendered tests
+  skip. Screenshot of `HS_Saliency` reviewed. **Not yet run on the Quest 2.**
 
 ### 2026-11-28 — HeadPoseTest: Record On Play off
 - Set by the user: a recording starts only with A / L or with the task, so each task run is its own recording.

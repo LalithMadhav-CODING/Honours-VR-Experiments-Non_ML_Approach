@@ -190,33 +190,10 @@ public class HeadSignal : MonoBehaviour, ISessionLogColumns
 
         float alignment = s.InRange ? HeadSignalMath.Alignment(s.EffectiveAngle, coneHalfAngle) : 0f;
         // Occlusion rays only for targets that could score.
-        s.Occluded = alignment > 0f && checkOcclusion && IsOccluded(target, headPos, centre, radius, up, right);
+        s.Occluded = alignment > 0f && checkOcclusion && AttentionVisibility.IsOccluded(target, headPos, centre, radius, up, right, occlusionMask);
         s.InCone = alignment > 0f && !s.Occluded;
         s.Alignment = s.InCone ? alignment : 0f;
         s.H = s.Alignment * StabilityWeight;
-    }
-
-    // Visible if a ray from the head reaches the target at its centre or at
-    // any of four points around it (so a half-hidden target still counts).
-    private bool IsOccluded(AttentionTarget target, Vector3 headPos, Vector3 centre, float radius, Vector3 up, Vector3 right)
-    {
-        float r = radius * 0.7f;
-        if (RayReaches(target, headPos, centre)) return false;
-        if (r <= 0f) return true;
-        return !(RayReaches(target, headPos, centre + up * r) ||
-                 RayReaches(target, headPos, centre - up * r) ||
-                 RayReaches(target, headPos, centre + right * r) ||
-                 RayReaches(target, headPos, centre - right * r));
-    }
-
-    private bool RayReaches(AttentionTarget target, Vector3 from, Vector3 to)
-    {
-        Vector3 d = to - from;
-        float length = d.magnitude;
-        if (length < 1e-4f) return true;
-        if (!Physics.Raycast(from, d / length, out RaycastHit hit, length + 0.01f, occlusionMask, QueryTriggerInteraction.Ignore))
-            return true; // nothing in the way (target has no collider, or ray passes the edge)
-        return target.Owns(hit.collider);
     }
 
     // Keep one state per enabled target, in registration order.

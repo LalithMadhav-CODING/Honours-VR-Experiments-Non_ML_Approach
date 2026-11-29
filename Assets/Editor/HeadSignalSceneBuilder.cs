@@ -228,7 +228,7 @@ public static class HeadSignalSceneBuilder
         return board;
     }
 
-    private static GameObject CreateSphereTarget(string id, Vector3 position, float diameter, Material m, Transform parent)
+    internal static GameObject CreateSphereTarget(string id, Vector3 position, float diameter, Material m, Transform parent)
     {
         GameObject t = GameObject.CreatePrimitive(PrimitiveType.Sphere);
         t.name = id;
@@ -256,7 +256,7 @@ public static class HeadSignalSceneBuilder
         return t;
     }
 
-    private static Scene NewScene()
+    internal static Scene NewScene()
     {
         HeadPoseTestSceneBuilder.EnsureFolder("Assets", "Scenes");
         HeadPoseTestSceneBuilder.EnsureFolder("Assets", "Materials");
@@ -276,7 +276,7 @@ public static class HeadSignalSceneBuilder
         return scene;
     }
 
-    private static void Save(Scene scene, string path)
+    internal static void Save(Scene scene, string path)
     {
         EditorSceneManager.SaveScene(scene, path);
     }

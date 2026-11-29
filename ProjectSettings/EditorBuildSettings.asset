@@ -14,6 +14,9 @@ EditorBuildSettings:
   - enabled: 1
     path: Assets/Scenes/HS_Spacing.unity
     guid: c3454f9283187f6b3b4c4b4c44845732
+  - enabled: 1
+    path: Assets/Scenes/HS_Saliency.unity
+    guid: 8e2d750739cfd80418b57613bc2d5387
   m_configObjects:
     com.unity.input.settings.actions: {fileID: -944628639613478452, guid: 052faaac586de48259a63d0c4782560b, type: 3}
     com.unity.xr.arfoundation.simulation_settings: {fileID: 11400000, guid: 38199ed8a0527577596774a123d4396b, type: 2}

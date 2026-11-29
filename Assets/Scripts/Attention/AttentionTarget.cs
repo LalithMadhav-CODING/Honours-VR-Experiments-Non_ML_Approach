@@ -3,8 +3,8 @@ using System.Text;
 using UnityEngine;
 
 /// <summary>
-/// Marks an object as a candidate for attention. The head signal (and later
-/// saliency, motion and behaviour) scores every enabled AttentionTarget.
+/// Marks an object as a candidate for attention. The head signal, the
+/// saliency signal (and later behaviour) score every enabled AttentionTarget.
 ///
 /// Its size and centre come from its renderers (or colliders), so large or
 /// nearby objects count as "looked at" as soon as the head points anywhere at
@@ -20,6 +20,39 @@ public class AttentionTarget : MonoBehaviour
     public Transform aimPoint;
     [Tooltip("Can be chosen as the instructed target by a task runner.")]
     public bool includeInTasks = true;
+
+    [Header("Game importance (saliency)")]
+    [Tooltip("Object category, looked up in the Saliency Signal's importance table (e.g. key, door, enemy, decor).")]
+    public string category = "";
+    [Tooltip("Importance used when the category is not in the table (0 = irrelevant, 1 = most important).")]
+    [Range(0f, 1f)] public float importance = 0.5f;
+
+    private float importanceOverride = float.NaN;
+
+    /// <summary>True while game code has set the importance with <see cref="SetImportance"/>.</summary>
+    public bool HasImportanceOverride => !float.IsNaN(importanceOverride);
+    public float ImportanceOverride => importanceOverride;
+
+    /// <summary>
+    /// Changes the importance from game state (e.g. the door matters more once
+    /// the key is held). Wins over the table until <see cref="ClearImportance"/>.
+    /// Logged as the event importance:&lt;id&gt;=&lt;value&gt;.
+    /// </summary>
+    public void SetImportance(float value)
+    {
+        value = Mathf.Clamp01(value);
+        if (Mathf.Approximately(value, importanceOverride)) return;
+        importanceOverride = value;
+        SessionLogger.LogEvent("importance:" + Id + "=" + value.ToString("0.00", System.Globalization.CultureInfo.InvariantCulture));
+    }
+
+    /// <summary>Back to the table / default importance.</summary>
+    public void ClearImportance()
+    {
+        if (!HasImportanceOverride) return;
+        importanceOverride = float.NaN;
+        SessionLogger.LogEvent("importance:" + Id + "=default");
+    }
 
     private static readonly List<AttentionTarget> Registry = new List<AttentionTarget>();
 

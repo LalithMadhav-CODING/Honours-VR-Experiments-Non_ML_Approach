@@ -7,7 +7,8 @@ using UnityEngine.InputSystem;
 /// In-headset view of the head signal, toggled with <see cref="toggleKey"/>:
 ///  - a faint head-locked ring marking the edge of the attention cone,
 ///  - targets in the cone tinted by H (the head target strongest, green),
-///  - a small readout above each nearby target: H, angle and dwell.
+///  - a small readout above each nearby target: H, angle and dwell, and (with a
+///    SaliencySignal) S and its factors: z size, c contrast, m motion, i importance.
 /// For development and pilots; switch it off for real participant sessions.
 /// </summary>
 [DefaultExecutionOrder(9500)] // after HeadSignal
@@ -235,8 +236,14 @@ public class HeadSignalDebugView : MonoBehaviour
 
         CultureInfo c = CultureInfo.InvariantCulture;
         string state = s.Occluded ? " hidden" : isHead ? " (head)" : "";
-        o.Readout.text = string.Format(c, "{0}{1}\nH {2:F2} {3:F0}° {4:F1}s",
+        string text = string.Format(c, "{0}{1}\nH {2:F2} {3:F0}° {4:F1}s",
             s.Id, state, s.H, s.Angle, s.Dwell);
+        SaliencySignal saliency = SaliencySignal.Instance;
+        SaliencySignal.TargetState sal = saliency != null ? saliency.Find(s.Id) : null;
+        if (sal != null)
+            text += string.Format(c, "\nS {0:F2}  z{1:F2} c{2:F2} m{3:F2} i{4:F2}",
+                sal.S, sal.Size, sal.Contrast, sal.Motion, sal.Importance);
+        o.Readout.text = text;
         o.Readout.GetComponent<HeadPoseText>().colour = isHead ? new Color(0.05f, 0.35f, 0.12f) : readoutColour;
         o.Readout.GetComponent<HeadPoseText>().Apply();
     }
@@ -251,6 +258,7 @@ public class HeadSignalDebugView : MonoBehaviour
         text.alignment = TextAlignment.Center;
         text.richText = false;
         go.AddComponent<HeadPoseText>();
+        go.AddComponent<ExcludeFromSaliency>(); // never part of the rendered-contrast image
         return text;
     }
 

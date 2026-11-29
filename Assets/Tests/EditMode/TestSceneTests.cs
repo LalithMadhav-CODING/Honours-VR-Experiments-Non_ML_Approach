@@ -14,9 +14,10 @@ public class TestSceneTests
     private const string Room = "Assets/Scenes/HeadPoseTest.unity";
     private const string Grid = "Assets/Scenes/HS_AngularGrid.unity";
     private const string Spacing = "Assets/Scenes/HS_Spacing.unity";
+    private const string Saliency = "Assets/Scenes/HS_Saliency.unity";
     private static readonly Vector3 Eye = new Vector3(0f, 1.6f, 0f);
 
-    private static IEnumerable<string> AllScenes() => new[] { Room, Grid, Spacing };
+    private static IEnumerable<string> AllScenes() => new[] { Room, Grid, Spacing, Saliency };
 
     private static T One<T>() where T : Object
     {
@@ -188,5 +189,44 @@ public class TestSceneTests
     private static class HeadSignalSceneBuilderAccess
     {
         public static readonly float[] PairSeparations = { 30f, 20f, 15f, 10f, 5f };
+    }
+    [Test]
+    public void Saliency_EachPairDiffersInItsOwnFactor()
+    {
+        EditorSceneManager.OpenScene(Saliency, OpenSceneMode.Single);
+        Physics.SyncTransforms();
+        SaliencySignal signal = One<SaliencySignal>();
+        Assert.IsNotNull(signal.importanceTable, "scene uses the importance table");
+        signal.contrastMethod = ContrastMethod.Material;
+        signal.Evaluate(Eye, Quaternion.identity, 1.0);
+
+        SaliencySignal.TargetState S(string id)
+        {
+            SaliencySignal.TargetState st = signal.Find(id);
+            Assert.IsNotNull(st, id);
+            Assert.IsTrue(st.Visible, id + " visible from the start pose");
+            return st;
+        }
+
+        var small = S("SZ_SMALL"); var large = S("SZ_LARGE");
+        Assert.Greater(large.Size, small.Size + 0.3f, "SIZE pair differs in size");
+        Assert.AreEqual(small.Contrast, large.Contrast, 0.02f, "SIZE pair: same contrast");
+        Assert.AreEqual(small.Importance, large.Importance, 1e-6f);
+
+        var low = S("CT_LOW"); var high = S("CT_HIGH");
+        Assert.Greater(high.Contrast, low.Contrast + 0.4f, "CONTRAST pair differs in contrast");
+        Assert.Less(low.Contrast, 0.1f, "CT_LOW is close to the wall colour");
+        Assert.AreEqual(low.Size, high.Size, 0.01f, "CONTRAST pair: same size");
+
+        var still = S("MO_STILL"); var moving = S("MO_MOVING");
+        Assert.AreEqual(still.Size, moving.Size, 0.01f);
+        Assert.AreEqual(still.Contrast, moving.Contrast, 0.02f, "MOTION pair looks the same");
+        Assert.IsNotNull(GameObject.Find("MO_MOVING").GetComponent<SaliencyMover>());
+
+        var decor = S("IM_LOW"); var key = S("IM_HIGH");
+        Assert.AreEqual(0.1f, decor.Importance, 1e-6f);
+        Assert.AreEqual(0.8f, key.Importance, 1e-6f);
+        Assert.AreEqual(decor.Size, key.Size, 0.01f);
+        Assert.AreEqual(decor.Contrast, key.Contrast, 0.02f, "IMPORTANCE pair looks the same");
     }
 }
