@@ -53,6 +53,20 @@ Input System 1.20 (active input handling: Input System only).
 
 Newest first. One entry per change set; reference the commit when there is one.
 
+### 2026-11-29 — No-headset camera control restored (simulator added automatically)
+- Reported by the user: no camera control in Play without a headset. Cause: since 2026-11-28
+  `HeadPoseSceneSetup` set *Automatically Instantiate Simulator Prefab* back to off after every script compile,
+  so ticking it (the documented workaround) was silently undone. No package was missing.
+- New `Editor/SimulatorAutoSpawn.cs`: 1 s after entering Play, if no headset is active (no XR loader, no running
+  display, or no real head device), adds the XR Interaction Simulator (DontDestroyOnLoad, like XRI does);
+  with a headset it adds nothing, so the "camera stuck" bug cannot return. Skipped in batch mode / tests.
+  Off switch: Tools ▸ Head Pose ▸ Simulator When No Headset (EditorPrefs, default on).
+- `HeadPoseSceneSetup` no longer touches the XRI setting (still points it at the sample prefab, editor-only).
+- Verified (Unity 6000.6.2f1, Windows, no headset connected): Play in `HeadPoseTest` adds the simulator
+  ("no XR loader running"); the camera's only HMD is `XRSimulatedHMD` and its rotation follows the simulated
+  head state. Edit/play-mode tests pass. **Not checked:** with the Quest connected over Link (expected: Console
+  says "Headset active", no simulator), nor the Link app running with the Quest unplugged.
+
 ### 2026-11-29 — Milestone 3: saliency `S` (branch `milestone-3-saliency-motion`)
 - `Scripts/Attention/SaliencySignal.cs`: `S_i` for every visible target (±50° × ±47° of head forward, 10 m, not
   hidden) from four factors, weights normalised to sum to 1 (default 0.2 / 0.3 / 0.3 / 0.2):

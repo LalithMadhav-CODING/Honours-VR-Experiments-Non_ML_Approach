@@ -13,11 +13,11 @@ using LegacyTrackedPoseDriver = UnityEngine.SpatialTracking.TrackedPoseDriver;
 /// Keeps the committed test scene and settings up to date without rebuilding
 /// the scene. Runs once automatically after scripts compile, and again from
 /// Tools ▸ Head Pose ▸ Update Test Scene. It:
-///  1. Keeps the XR Interaction Simulator opt-in: it must NOT auto-spawn while
-///     a headset is connected, because the simulator removes the real OpenXR
-///     HMD and leaves the camera stuck on a static simulated pose. Enable
-///     Project Settings ▸ XR Plug-in Management ▸ XR Interaction Toolkit ▸
-///     "Automatically Instantiate Simulator Prefab" only for no-headset testing.
+///  1. Points the XR Interaction Simulator settings at the sample prefab,
+///     editor-only. It does not touch "Automatically Instantiate Simulator
+///     Prefab": the simulator is added by <see cref="SimulatorAutoSpawn"/> only
+///     when no headset is active (with a headset it would take over the real
+///     HMD and leave the camera stuck on a static simulated pose).
 ///  2. Replaces the camera's legacy SpatialTracking TrackedPoseDriver with the
 ///     Input System TrackedPoseDriver. The simulator creates Input System
 ///     devices, which the legacy driver cannot see; the new driver reads both
@@ -58,9 +58,8 @@ public static class HeadPoseSceneSetup
         bool sceneChanged = UpgradeScene();
         settingsChanged |= EnableDisplayUtilities();
         if (settingsChanged || sceneChanged)
-            Debug.Log("[HeadPose] Test scene updated. For no-headset testing, enable " +
-                      "Project Settings ▸ XR Plug-in Management ▸ XR Interaction Toolkit ▸ " +
-                      "Automatically Instantiate Simulator Prefab, then hold right mouse to look, WASD/QE to move. " +
+            Debug.Log("[HeadPose] Test scene updated. No headset: press Play and the XR Interaction Simulator is " +
+                      "added after ~1 s (hold right mouse to look, WASD/QE to move). " +
                       "Logging: press L in Play to record (rate and frame rate: select 'Session Logger').");
         else if (verbose)
             Debug.Log("[HeadPose] Test scene already up to date.");
@@ -97,14 +96,12 @@ public static class HeadPoseSceneSetup
             return false;
         }
 
-        if (!auto.boolValue && editorOnly.boolValue && !classic.boolValue &&
-            prefabProp.objectReferenceValue == prefab)
+        if (editorOnly.boolValue && !classic.boolValue && prefabProp.objectReferenceValue == prefab)
             return false;
 
-        // Opt-in only: auto-spawning the simulator in Play mode removes the real
-        // OpenXR HMD, leaving the camera on a static simulated head pose.
-        // Enable it in Project Settings manually when testing without a headset.
-        auto.boolValue = false;
+        // "Automatically Instantiate" (auto) is left as the user set it: earlier
+        // versions forced it off on every compile, which silently undid it.
+        // SimulatorAutoSpawn adds the simulator when no headset is active.
         editorOnly.boolValue = true; // keep the simulator out of headset builds
         classic.boolValue = false;
         prefabProp.objectReferenceValue = prefab;

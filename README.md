@@ -107,8 +107,8 @@ Keep the XR Origin stationary during tests 2–7: if the origin moves, POS chang
 | --- | --- |
 | No info panel in headset | Correct scene open; XR camera tagged `MainCamera`; `Head Pose Bootstrap` present |
 | Panel too small or in the way | Select `Head Pose HUD`: raise `panelWidth` and `panelHeight` (text scales to fit), lower `distance`, or change `verticalOffset` |
-| Camera does not move / stays fixed in the headset | XR Origin (VR) present with Tracked Pose Driver; **XR Interaction Simulator must be off** (Project Settings ▸ XR Plug-in Management ▸ XR Interaction Toolkit ▸ *Automatically Instantiate Simulator Prefab* unchecked) when using a headset — it replaces the real HMD with a static simulated one |
-| Camera does not move (no headset) | Simulator opt-in: tick *Automatically Instantiate Simulator Prefab* above, then hold right mouse to look and WASD/QE to move |
+| Camera does not move / stays fixed in the headset | XR Origin (VR) present with Tracked Pose Driver; *Automatically Instantiate Simulator Prefab* (Project Settings ▸ XR Plug-in Management ▸ XR Interaction Toolkit) should be **unticked** — it spawns the simulator even with a headset, replacing the real HMD with a static simulated one. Not needed: the simulator is added automatically only when there is no headset. |
+| Camera does not move (no headset) | About 1 s after Play the Console should say `[HeadPose] No headset (…): XR Interaction Simulator added`. Then hold right mouse to look, WASD/QE to move (click the Game view first). If it says *Headset active*, Unity found a running XR headset. Check **Tools ▸ Head Pose ▸ Simulator When No Headset** is ticked. |
 | Black screen | Meta Link set as active OpenXR runtime; Link started before pressing Play; OpenXR enabled for Windows standalone |
 | Numbers frozen at zero | Headset awake and being worn; stop Play, restart Link, press Play again |
 | Floor too high or low | Redo floor height in the headset's boundary setup |
