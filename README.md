@@ -13,6 +13,7 @@ It estimates the likely attended object; it does not measure eye gaze.
 
 - **Plan, milestones, experiments and the shared logging schema:** [`PLAN.md`](PLAN.md)
 - **Current state and change log:** [`CURRENT_STATE.md`](CURRENT_STATE.md)
+- **Next headset session (Milestones 1–4 checks):** [`HEADSET_SESSION.md`](HEADSET_SESSION.md)
 - **ML approach** (learned gaze predictor, same inputs and log format): [Honours-VR-Experiments-ML_Approach](https://github.com/LalithMadhav-CODING/Honours-VR-Experiments-ML_Approach)
 - **In Unity:** when the project opens, the Inspector shows the **project guide** (`Assets/Readme.asset`: how the scenes run, tasks for each milestone, where data goes) and the Hierarchy lists the test scenes (`HeadPoseTest` loaded, `HS_AngularGrid` / `HS_Spacing` / `HS_Saliency` / `AttentionRoom` unloaded — load one at a time).
 

@@ -9,7 +9,7 @@ then add a dated entry to the top of the change log.
 ## Snapshot (as of 2026-11-29, branch `milestone-4-behaviour-fusion`)
 
 **Active milestone:** 4 — behaviour `B` + fusion: done in code (2026-11-29), all automated tests pass, **not yet
-run on the headset**, not committed. Milestone 3 is done in code and pushed (`milestone-3-saliency-motion`, not
+run on the headset** (commit `15918b9`, pushed). Milestone 3 is done in code and pushed (`milestone-3-saliency-motion`, not
 yet merged into `main`); its headset check is still pending.
 
 **Branches and folders** (separate clones under `D:\Unity`):
@@ -38,7 +38,7 @@ yet merged into `main`); its headset check is still pending.
 - `HeadPoseTest` scene: XR Origin → Camera Offset → Main Camera with Tracked Pose Driver,
   fixed box, five direction targets, tasks board, head-locked HUD.
 
-**Not verified on the headset (to do next time it is connected)**
+**Not verified on the headset (to do next time it is connected)** — all in one sitting: `HEADSET_SESSION.md`
 - Milestone 4: `AttentionRoom` checks (README Module 4): selection stability, hand approach, grip use / attempt on
   real controllers, whether Quest Touch exposes a pointer pose (ray cue), the three tasks, frame rate with all signals.
 - Milestone 3: `HS_Saliency` checks (README Module 3), one recording with each contrast method, frame rate
@@ -66,6 +66,12 @@ Input System 1.20 (active input handling: Input System only).
 ## Change log
 
 Newest first. One entry per change set; reference the commit when there is one.
+
+### 2026-11-29 — Headset session checklist
+- New `HEADSET_SESSION.md`: one ~70 min Quest 2 session covering everything not yet checked on the headset
+  (simulator auto-add, Milestone 1 acceptance, Milestone 2 eye-height / rig fixes, Milestone 3 saliency with both
+  contrast methods, Milestone 4 room, interactions and tasks), with result blanks and an issue log. Linked from README.
+- Milestone 4 entry below is commit `15918b9`.
 
 ### 2026-11-29 — Milestone 4: behaviour `B`, fusion, AttentionRoom (branch `milestone-4-behaviour-fusion`)
 - `Scripts/Attention/BehaviourMath.cs` + `BehaviourSignal.cs` (order 9200): `B_i` from four cues, weights 0.15 / 0.45 /
