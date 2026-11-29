@@ -8,8 +8,9 @@ then add a dated entry to the top of the change log.
 
 ## Snapshot (as of 2026-11-29, branch `milestone-4-behaviour-fusion`)
 
-**Active milestone:** 4 — behaviour `B` + fusion (branch created, not started). Milestone 3 is done in code
-and pushed (`milestone-3-saliency-motion`, not yet merged into `main`); its headset check is still pending.
+**Active milestone:** 4 — behaviour `B` + fusion: done in code (2026-11-29), all automated tests pass, **not yet
+run on the headset**, not committed. Milestone 3 is done in code and pushed (`milestone-3-saliency-motion`, not
+yet merged into `main`); its headset check is still pending.
 
 **Branches and folders** (separate clones under `D:\Unity`):
 
@@ -25,7 +26,7 @@ and pushed (`milestone-3-saliency-motion`, not yet merged into `main`); its head
 | 1b | Per-frame CSV logger (shared schema, `PLAN.md` §4) | Done; verified in the editor, by play-mode tests and in the headset run (71.8 Hz, complete rows) |
 | 2 | Head signal `H` | Done and run on the Quest 2 (2026-11-28). Fixes from that run (eye height, HeadPoseTest rig) not re-run on the headset. |
 | 3 | Saliency `S` (size, contrast ×2 methods, motion, importance) | Code done; 73 automated tests pass (3 rendered-contrast tests need a GPU). **Not yet run on the headset.** |
-| 4 | Behaviour `B`, fusion | Not started (scope in `PLAN.md` §3) |
+| 4 | Behaviour `B`, fusion `A`, `AttentionRoom` + three tasks | Code done; 108 automated tests pass with a GPU (98 edit + 10 play; 1 skipped: the no-GPU fallback). **Not yet run on the headset.** |
 | 5 | Quest Pro validation | Not started |
 | 6 | EEG integration | Not started |
 
@@ -38,6 +39,8 @@ and pushed (`milestone-3-saliency-motion`, not yet merged into `main`); its head
   fixed box, five direction targets, tasks board, head-locked HUD.
 
 **Not verified on the headset (to do next time it is connected)**
+- Milestone 4: `AttentionRoom` checks (README Module 4): selection stability, hand approach, grip use / attempt on
+  real controllers, whether Quest Touch exposes a pointer pose (ray cue), the three tasks, frame rate with all signals.
 - Milestone 3: `HS_Saliency` checks (README Module 3), one recording with each contrast method, frame rate
   with *Rendered* on.
 - Simulator auto-add: with the Quest on Link the Console should say "Headset active" and no simulator is added;
@@ -63,6 +66,41 @@ Input System 1.20 (active input handling: Input System only).
 ## Change log
 
 Newest first. One entry per change set; reference the commit when there is one.
+
+### 2026-11-29 — Milestone 4: behaviour `B`, fusion, AttentionRoom (branch `milestone-4-behaviour-fusion`)
+- `Scripts/Attention/BehaviourMath.cs` + `BehaviourSignal.cs` (order 9200): `B_i` from four cues, weights 0.15 / 0.45 /
+  0.10 / 0.30 normalised: controller **ray** (pointer pose if the device has one, else grip; 10° cone), **hand**
+  approach (proximity to the object's bounds within 0.45 m, or closing speed gated to 1.2 m; either hand), **walk**
+  direction (horizontal head velocity, 30° cone, 0.25–0.8 m/s), interaction **history** (used / attempted /
+  selected, decay 4 s, repeats combine as 1 − Π(1 − w)). `ReportInteraction` static API; jumps > 5 m/s ignored.
+- `AttentionSelector.cs`: generic, scene-free selection: EMA 0.15 s, threshold 0.25, minimum dwell 0.15 s, switch
+  margin 0.10, cooldown 0.30 s, release after 0.30 s below the threshold.
+- `AttentionEstimator.cs` (order 9300): `A = (w_h·H + w_s·S + w_b·B) / Σw` (0.6 / 0.2 / 0.2), *Terms* H / H+S / H+S+B
+  for E1–E3 (missing signals drop out of Σw); `EstimatedAttentionTarget` replaces the head-only `est_target`;
+  `EstimatedIntent` placeholder from interaction evidence (interact within 1 s of a use / attempt, reach at hand ≥ 0.6).
+- `HandInteraction.cs` (grip = use what the hand touches within 0.12 m, else attempt what it points at; F = use the
+  attended object), `RoomGameState.cs` (key taken → door importance 1.0; door opens only with the key),
+  `TaskSelector.cs` (X / N cycles tasks sharing one board).
+- `InstructedTargetTask`: *Score With* (head target or attended object), title / instruction texts, head-only
+  accuracy and intent rate per trial (`task_end:…;head_accuracy=…;intent_rate=…`). `[DisallowMultipleComponent]`
+  removed so several tasks can share a rig. Existing scenes unchanged (defaults reproduce the old texts).
+- `HeadSignalDebugView`: B and A readout lines; with an estimator the attended object is the green one.
+  `HeadSignal` / `SaliencySignal`: `Get(AttentionTarget)` lookup.
+- New scene `AttentionRoom` (`Editor/AttentionRoomBuilder.cs`, Tools ▸ Head Pose ▸ Build Milestone 4 Room), added to
+  Build Settings: DOOR / KEY / NEUTRAL / BRIGHT / MOVING on pedestals 0.6 m away at −40…+40°, about 30° below eye
+  level, FIX 2.5 m ahead 15° down; tasks `look_and_reach`, `look_no_act`, `eyes_only`, all scored with the estimator.
+- Logged: `est_B_*`, `est_attention_*`, `est_A_top`, `est_A_candidate`, `est_intent_*`, `est_A_` / `est_Araw_` per
+  target; events `behaviour_config`, `fusion_config`, `attention_select/switch/release`, `intent:…`,
+  `interaction:…`, room and task-selection events.
+- Tests: `BehaviourSignalTests` (maths + signal), `AttentionSelectorTests`, `AttentionEstimatorTests` (S and B
+  break head ties, intent vs. attention), `AttentionRoomTests` (wiring, layout, each object selected),
+  `AttentionRoomPlayTests` (looking around in play, key / door, complete log with all events; task selector and a
+  full estimator-scored task).
+- Bug found while building: a second `InstructedTargetTask` could not be added (attribute above). Bug found by the
+  tests: `fusion_config` contained a comma, so the event was CSV-quoted; it now uses `;` like the other configs.
+- Verified (Unity 6000.6.2f1, Windows, from WSL): `-nographics` edit 97/99 (2 skipped) and play 9/10 (1 skipped);
+  `GPU=1` edit 98/99 (1 skipped: the no-GPU fallback test), play 10/10. Rendered screenshot of `AttentionRoom`
+  reviewed. **Not yet run on the Quest 2.**
 
 ### 2026-11-29 — Milestone 4 branch; plan updated with the approach document's gaps
 - Pushed `milestone-3-saliency-motion` (no PR). Created `milestone-4-behaviour-fusion` from it, pushed, cloned

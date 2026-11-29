@@ -39,13 +39,13 @@ S_i = (w_size·S_size + w_contrast·S_contrast + w_motion·S_motion + w_importan
 
 Motion and novelty, first planned as a separate term `M`, are the motion factor of `S` (decided 2026-11-29,
 following the four saliency factors of the approach document). Each factor is logged on its own, so `M` can
-still be given its own weight in the fusion (Milestone 4) or the ablations.
+still be given its own weight in the ablations or the fitted weights; the Milestone 4 fusion uses `S` as a whole.
 
 | Term | Meaning | Source |
 | --- | --- | --- |
 | `H_i` head alignment | `1 - θ_i / θ_cone`, where `θ_i` is the angle between head forward and the direction to the object; 0 outside the cone. Modulated by head stability (low angular velocity → higher). | XR camera pose |
 | `S_i` saliency | Four factors per visible object (not only in the cone): **size** (angular diameter), **contrast** (luminance / colour vs. background; two methods, chosen per run: *Material* = material colour vs. the surface behind, *Rendered* = pixels of a small image rendered from the head), **motion** (object's own angular speed, approach weighted ×2, onset boost when it starts moving / appears), **game importance** (per-category table, changeable from game state). No image model. | Renderer / bounds / materials, object velocity, importance table |
-| `B_i` behaviour | Controller ray alignment (low weight), hand / controller approaching the object (distance and its rate of change), walking direction, interaction history (previous selection, attempted / repeated interactions, recently used). | Controllers, XR Origin, interaction events |
+| `B_i` behaviour | Controller ray alignment (low weight), hand / controller approaching the object (distance and its rate of change), walking direction, interaction history (previous selection, attempted / repeated interactions, recently used). "Selected" is reported by the game (an action carried out on the object), never the estimator's own choice, so `B` cannot reinforce itself. | Controllers, XR Origin, interaction events |
 
 **Target selection:** highest `A_i` above a confidence threshold, held for a
 minimum dwell time; switching to another object needs a margin over the current
@@ -75,7 +75,7 @@ target held stable over the EEG classification window.
 | 1b | **Data logger** — per-frame CSV in the shared schema (§4); session/participant IDs | `SessionLogger`, `SessionLogs/` output | Done — records on A / L or with the task; used in the Milestone 2 headset run |
 | 2 | **Head signal `H`** — angular velocity, attention cone, angular distance to each tagged object, dwell | `AttentionTarget` component, `HeadSignal`, cone gizmo | **Done** — verified on Quest 2 2026-11-28 (E1 head-only results in `CURRENT_STATE.md`) |
 | 3 | **Saliency `S`** — size, contrast (Material / Rendered, selectable), motion + onset, game importance | `SaliencySignal`, `RenderedContrastCamera`, `TargetImportanceTable`, `HS_Saliency` scene | **Code done** (2026-11-29), tests pass; not yet run on the headset |
-| 4 | **Behaviour `B` + fusion** — controller ray, hand approach, interaction history; `A = w_h·H + w_s·S + w_b·B`; EMA, confidence threshold, minimum dwell, switch margin, cooldown; `EstimatedAttentionTarget` (and an `EstimatedIntent` placeholder); debug overlay of the scores; five-object room (key, door, moving, bright, neutral) and the look-and-reach / look-without-acting / eyes-only tasks | `BehaviourSignal`, `AttentionEstimator`, room scene | Branch `milestone-4-behaviour-fusion` created 2026-11-29; not started |
+| 4 | **Behaviour `B` + fusion** — controller ray, hand approach, walking direction, interaction history; `A = w_h·H + w_s·S + w_b·B`; EMA, confidence threshold, minimum dwell, switch margin, cooldown; `EstimatedAttentionTarget` (and an `EstimatedIntent` placeholder); debug overlay of the scores; five-object room (key, door, moving, bright, neutral) and the look-and-reach / look-without-acting / eyes-only tasks | `BehaviourSignal`, `AttentionSelector`, `AttentionEstimator`, `HandInteraction`, `AttentionRoom` scene, `TaskSelector` | **Code done** (2026-11-29), tests pass; not yet run on the headset |
 | 5 | **Validation on Quest Pro** — log reference gaze alongside the estimator | Scored recordings, accuracy report | — |
 | 6 | **EEG integration** — timestamp sync, target + intention fusion, game actions | `IntentController` | — |
 | 7 | **Full game-control study** | Results chapter | — |
@@ -91,7 +91,7 @@ One row per rendered frame, CSV, UTF-8, invariant culture (`.` decimal).
 | IDs | `participant_id, session_id, trial_id, task, frame, t_unity, t_unix_ms` |
 | Head | `head_px, head_py, head_pz, head_qx, head_qy, head_qz, head_qw, head_fx, head_fy, head_fz, head_angvel_x, head_angvel_y, head_angvel_z` |
 | Controllers | `ctrlL_*`, `ctrlR_*` (position, rotation, tracked flag) |
-| Estimator | `est_target, est_conf, est_A_<object>…` (and the `H/S/B` terms per object; `S` also per factor: `est_S_size_/contrast_/motion_/importance_<object>`) |
+| Estimator | `est_target, est_conf, est_A_<object>…` (and the `H/S/B` terms per object; `S` also per factor: `est_S_size_/contrast_/motion_/importance_<object>`; `B` per cue: `est_B_ray_/hand_/walk_/history_<object>`; fusion: `est_attention_*`, `est_Araw_<object>`, `est_intent_target/action/conf`) |
 | Reference gaze (Quest Pro only, blank otherwise) | `gaze_valid, gaze_ox, gaze_oy, gaze_oz, gaze_dx, gaze_dy, gaze_dz, gaze_hit_object` |
 | Ground truth for instructed tasks | `instructed_target` |
 | Events | `event` (stimulus onset, interaction, EEG decision…) |

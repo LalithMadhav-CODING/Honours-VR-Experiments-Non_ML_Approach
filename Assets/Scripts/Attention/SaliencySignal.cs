@@ -602,6 +602,10 @@ public class SaliencySignal : MonoBehaviour, ISessionLogColumns
         return null;
     }
 
+    /// <summary>State for a target, or null.</summary>
+    public TargetState Get(AttentionTarget target) =>
+        target != null && byTarget.TryGetValue(target, out TargetState s) ? s : null;
+
     /// <summary>One-line description of the settings, as logged at recording start.</summary>
     public string ConfigSummary()
     {

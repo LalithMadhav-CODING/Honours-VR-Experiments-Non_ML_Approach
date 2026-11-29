@@ -8,6 +8,15 @@ using UnityEngine;
 using UnityEngine.InputSystem;
 using Random = System.Random;
 
+/// <summary>What a trial is scored against.</summary>
+public enum TaskScoring
+{
+    /// <summary>HeadSignal's head target (head-only, E1).</summary>
+    HeadTarget = 0,
+    /// <summary>AttentionEstimator's attended object (fused, Milestone 4); falls back to the head target without one.</summary>
+    AttentionEstimate = 1,
+}
+
 /// <summary>
 /// Instructed-target task (PLAN.md §5, "fixed-target looking"): cues one
 /// target at a time with a ring, the participant turns to look at it, and the
@@ -20,10 +29,13 @@ using Random = System.Random;
 /// task_start, rest_on, cue_on:&lt;id&gt;, cue_off:&lt;id&gt;, task_end:&lt;accuracy&gt;.
 ///
 /// Score per trial = fraction of frames after <see cref="settleSeconds"/>
-/// where HeadSignal's head target was the instructed target. This is the
-/// head-only (E1) accuracy, a quick check that H behaves.
+/// where the estimate (<see cref="scoreWith"/>: HeadSignal's head target, the
+/// head-only E1 accuracy, or the AttentionEstimator's attended object) was the
+/// instructed target. With the estimator, the head-only accuracy and the
+/// fraction of frames with an intent on the cued object are also reported
+/// (the look-without-acting task expects none).
 /// </summary>
-[DisallowMultipleComponent]
+// Several tasks may share one object (and its board); a TaskSelector enables one at a time.
 public class InstructedTargetTask : MonoBehaviour
 {
     [Header("Task")]
@@ -45,6 +57,17 @@ public class InstructedTargetTask : MonoBehaviour
     public int randomSeed = 0;
     [Tooltip("Start the SessionLogger recording with the task and stop it at the end (if logging is not Off).")]
     public bool recordWhileRunning = true;
+    [Tooltip("HeadTarget: head-only (E1). AttentionEstimate: the fused AttentionEstimator (Milestone 4).")]
+    public TaskScoring scoreWith = TaskScoring.HeadTarget;
+
+    [Header("Instructions")]
+    public string title = "INSTRUCTED LOOK TASK";
+    [Tooltip("Shown while idle, under the start prompt.")]
+    [TextArea(2, 5)] public string idleInstruction = "Turn your head to the object with the orange ring\nand keep looking until the ring moves.";
+    [Tooltip("Shown during each cue.")]
+    [TextArea(1, 3)] public string cueInstruction = "Look at the orange ring\n(follow the orange arrow)";
+    [Tooltip("Extra line on the idle board (e.g. how to choose another task). Empty: none.")]
+    public string extraIdleLine = "";
 
     [Header("Display")]
     [Tooltip("World-space text showing instructions, progress and results.")]
@@ -63,10 +86,16 @@ public class InstructedTargetTask : MonoBehaviour
         public string TargetId;
         public int ScoredFrames;
         public int CorrectFrames;
+        /// <summary>Scored frames where the head target alone was correct.</summary>
+        public int HeadCorrectFrames;
+        /// <summary>Scored frames with an estimated intent on the cued object.</summary>
+        public int IntentFrames;
         public float MeanAngle;
         /// <summary>Seconds from cue to first frame the head target was correct (NaN: never).</summary>
         public float Latency = float.NaN;
         public float Accuracy => ScoredFrames > 0 ? (float)CorrectFrames / ScoredFrames : 0f;
+        public float HeadAccuracy => ScoredFrames > 0 ? (float)HeadCorrectFrames / ScoredFrames : 0f;
+        public float IntentRate => ScoredFrames > 0 ? (float)IntentFrames / ScoredFrames : 0f;
     }
 
     public bool IsRunning => routine != null;
@@ -85,18 +114,27 @@ public class InstructedTargetTask : MonoBehaviour
     private LineRenderer arrow;
     private Material arrowMaterial;
     private bool startedRecording;
-    private string idleText;
     private InputAction controllerStartAction;
+
+    private bool started;
 
     private void Start()
     {
-        idleText = "INSTRUCTED LOOK TASK\n" +
-                   "Press " + StartPrompt + " to start.\n" +
-                   "Turn your head to the object with the orange ring\n" +
-                   "and keep looking until the ring moves.\n\n" +
-                   ControlHints.Both;
-        SetStatus(idleText);
+        started = true;
+        SetStatus(IdleText);
     }
+
+    /// <summary>Board text while no task is running.</summary>
+    public string IdleText =>
+        title + "\n" +
+        "Press " + StartPrompt + " to start.\n" +
+        idleInstruction + "\n" +
+        (string.IsNullOrEmpty(extraIdleLine) ? "" : extraIdleLine + "\n") + "\n" +
+        ControlHints.Both;
+
+    /// <summary>The estimator used for scoring, or null (head target).</summary>
+    private AttentionEstimator Estimator =>
+        scoreWith == TaskScoring.AttentionEstimate ? AttentionEstimator.Instance : null;
 
     private void Update()
     {
@@ -115,6 +153,7 @@ public class InstructedTargetTask : MonoBehaviour
 
     private void OnEnable()
     {
+        if (started) SetStatus(IdleText); // re-enabled (e.g. chosen by a task selector)
         if (!controllerControls) return;
         // Bound by usage: works with OpenXR controllers and the XR Interaction Simulator.
         controllerStartAction ??= new InputAction("Start / Abort Task", InputActionType.Button,
@@ -228,7 +267,7 @@ public class InstructedTargetTask : MonoBehaviour
             SessionLogger.SetTrial(trialId, taskName);
             SessionLogger.SetInstructedTarget(target.Id);
             SessionLogger.LogEvent("cue_on:" + target.Id);
-            SetStatus(string.Format(CultureInfo.InvariantCulture, "Trial {0}/{1}\nLook at the orange ring\n(follow the orange arrow)", i + 1, order.Count));
+            SetStatus(string.Format(CultureInfo.InvariantCulture, "Trial {0}/{1}\n{2}", i + 1, order.Count, cueInstruction));
 
             var result = new TrialResult { TrialId = trialId, TargetId = target.Id };
             float start = Time.unscaledTime;
@@ -239,12 +278,17 @@ public class InstructedTargetTask : MonoBehaviour
                 if (target == null) break;
                 HeadSignal signal = HeadSignal.Instance;
                 if (signal == null) continue;
-                bool correct = signal.HeadTarget != null && signal.HeadTarget.Target == target;
+                bool headCorrect = signal.HeadTarget != null && signal.HeadTarget.Target == target;
+                AttentionEstimator estimator = Estimator;
+                bool correct = estimator != null ? estimator.EstimatedAttentionTarget == target : headCorrect;
                 float elapsed = Time.unscaledTime - start;
                 if (correct && float.IsNaN(result.Latency)) result.Latency = elapsed;
                 if (elapsed < settleSeconds) continue;
                 result.ScoredFrames++;
                 if (correct) result.CorrectFrames++;
+                if (headCorrect) result.HeadCorrectFrames++;
+                if (estimator != null && estimator.EstimatedIntent.HasIntent && estimator.EstimatedIntent.Target == target)
+                    result.IntentFrames++;
                 HeadSignal.TargetState s = signal.Find(target.Id);
                 if (s != null) angleSum += s.Angle;
             }
@@ -276,9 +320,16 @@ public class InstructedTargetTask : MonoBehaviour
         OverallAccuracy = scored > 0 ? (float)results.Sum(r => r.CorrectFrames) / scored : 0f;
         string summary = Summary(aborted);
         if (!aborted)
-            SessionLogger.LogEvent("task_end:accuracy=" + OverallAccuracy.ToString("F3", CultureInfo.InvariantCulture));
+        {
+            string evt = "task_end:accuracy=" + OverallAccuracy.ToString("F3", CultureInfo.InvariantCulture);
+            if (Estimator != null && scored > 0)
+                evt += ";head_accuracy=" + ((float)results.Sum(r => r.HeadCorrectFrames) / scored).ToString("F3", CultureInfo.InvariantCulture) +
+                       ";intent_rate=" + ((float)results.Sum(r => r.IntentFrames) / scored).ToString("F3", CultureInfo.InvariantCulture);
+            SessionLogger.LogEvent(evt);
+        }
         Debug.Log("[Task] " + summary.Replace("\n", " | "));
-        SetStatus(summary + "\n\nPress " + StartPrompt + " to run again.");
+        SetStatus(summary + "\n\nPress " + StartPrompt + " to run again." +
+                  (string.IsNullOrEmpty(extraIdleLine) ? "" : "\n" + extraIdleLine));
 
         if (startedRecording && SessionLogger.Instance != null)
         {
@@ -306,7 +357,16 @@ public class InstructedTargetTask : MonoBehaviour
         var sb = new StringBuilder();
         CultureInfo c = CultureInfo.InvariantCulture;
         sb.Append(aborted ? "TASK ABORTED" : "TASK COMPLETE").Append('\n');
-        sb.AppendFormat(c, "Head target correct: {0:P0} of scored frames ({1} trials)", OverallAccuracy, results.Count);
+        if (Estimator != null)
+        {
+            int scored = results.Sum(r => r.ScoredFrames);
+            float head = scored > 0 ? (float)results.Sum(r => r.HeadCorrectFrames) / scored : 0f;
+            float intent = scored > 0 ? (float)results.Sum(r => r.IntentFrames) / scored : 0f;
+            sb.AppendFormat(c, "Attended object correct: {0:P0} of scored frames ({1} trials)\n", OverallAccuracy, results.Count);
+            sb.AppendFormat(c, "Head target alone: {0:P0}   Intent on cued object: {1:P0}", head, intent);
+        }
+        else
+            sb.AppendFormat(c, "Head target correct: {0:P0} of scored frames ({1} trials)", OverallAccuracy, results.Count);
         var latencies = results.Where(r => !float.IsNaN(r.Latency)).Select(r => r.Latency).ToList();
         if (latencies.Count > 0) sb.AppendFormat(c, "\nMedian time to correct: {0:F2} s", Median(latencies));
         int n = 0;

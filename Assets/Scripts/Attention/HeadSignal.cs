@@ -246,6 +246,10 @@ public class HeadSignal : MonoBehaviour, ISessionLogColumns
         return null;
     }
 
+    /// <summary>State for a target, or null.</summary>
+    public TargetState Get(AttentionTarget target) =>
+        target != null && byTarget.TryGetValue(target, out TargetState s) ? s : null;
+
     // ---------------- logging ----------------
 
     /// <summary>Read by SessionLogger when a recording starts; fixes the logged targets.</summary>

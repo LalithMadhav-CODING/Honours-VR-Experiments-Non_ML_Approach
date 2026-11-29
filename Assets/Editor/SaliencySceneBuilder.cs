@@ -137,7 +137,7 @@ public static class SaliencySceneBuilder
         return result;
     }
 
-    private static Material GetEmissiveMaterial(string name, Color colour, Color emission)
+    internal static Material GetEmissiveMaterial(string name, Color colour, Color emission)
     {
         Material m = HeadPoseTestSceneBuilder.GetMaterial(name, colour);
         if (m.HasProperty("_EmissionColor"))

@@ -8,7 +8,11 @@ using UnityEngine.InputSystem;
 ///  - a faint head-locked ring marking the edge of the attention cone,
 ///  - targets in the cone tinted by H (the head target strongest, green),
 ///  - a small readout above each nearby target: H, angle and dwell, and (with a
-///    SaliencySignal) S and its factors: z size, c contrast, m motion, i importance.
+///    SaliencySignal) S and its factors: z size, c contrast, m motion, i importance,
+///    (with a BehaviourSignal) B and its cues: r ray, h hand, w walk, x history, and
+///    (with an AttentionEstimator) the fused A, raw and smoothed.
+/// With an AttentionEstimator the attended object is the one tinted green and
+/// marked "(attention)"; otherwise the head target is.
 /// For development and pilots; switch it off for real participant sessions.
 /// </summary>
 [DefaultExecutionOrder(9500)] // after HeadSignal
@@ -110,13 +114,15 @@ public class HeadSignalDebugView : MonoBehaviour
 
         UpdateRing(signal);
 
+        AttentionEstimator estimator = AttentionEstimator.Instance;
         foreach (HeadSignal.TargetState s in signal.States)
         {
             if (s.Target == null) continue;
             Overlay o = GetOverlay(s.Target);
             bool isHead = s == signal.HeadTarget;
-            ApplyTint(o, s, isHead);
-            UpdateReadout(o, s, signal, isHead);
+            bool chosen = estimator != null ? estimator.EstimatedAttentionTarget == s.Target : isHead;
+            ApplyTint(o, s, chosen);
+            UpdateReadout(o, s, signal, isHead, chosen, estimator);
         }
 
         // Targets that disappeared.
@@ -186,7 +192,7 @@ public class HeadSignalDebugView : MonoBehaviour
 
     private void ApplyTint(Overlay o, HeadSignal.TargetState s, bool isHead)
     {
-        if (!tintTargets || !s.InCone)
+        if (!tintTargets || (!s.InCone && !isHead))
         {
             if (o.Tinted) Untint(o);
             return;
@@ -214,9 +220,10 @@ public class HeadSignalDebugView : MonoBehaviour
 
     // ---------------- readouts ----------------
 
-    private void UpdateReadout(Overlay o, HeadSignal.TargetState s, HeadSignal signal, bool isHead)
+    private void UpdateReadout(Overlay o, HeadSignal.TargetState s, HeadSignal signal, bool isHead, bool chosen,
+        AttentionEstimator estimator)
     {
-        bool show = showReadouts && s.InRange && s.Angle <= signal.coneHalfAngle * readoutRange + 5f;
+        bool show = showReadouts && (chosen || (s.InRange && s.Angle <= signal.coneHalfAngle * readoutRange + 5f));
         if (!show)
         {
             if (o.Readout != null) o.Readout.gameObject.SetActive(false);
@@ -235,7 +242,9 @@ public class HeadSignalDebugView : MonoBehaviour
         o.Readout.characterSize = 0.003f * Mathf.Max(0.5f, away.magnitude);
 
         CultureInfo c = CultureInfo.InvariantCulture;
-        string state = s.Occluded ? " hidden" : isHead ? " (head)" : "";
+        string state = s.Occluded ? " hidden" : "";
+        if (estimator != null && chosen) state += " (attention)";
+        if (isHead) state += " (head)";
         string text = string.Format(c, "{0}{1}\nH {2:F2} {3:F0}° {4:F1}s",
             s.Id, state, s.H, s.Angle, s.Dwell);
         SaliencySignal saliency = SaliencySignal.Instance;
@@ -243,8 +252,20 @@ public class HeadSignalDebugView : MonoBehaviour
         if (sal != null)
             text += string.Format(c, "\nS {0:F2}  z{1:F2} c{2:F2} m{3:F2} i{4:F2}",
                 sal.S, sal.Size, sal.Contrast, sal.Motion, sal.Importance);
+        BehaviourSignal behaviour = BehaviourSignal.Instance;
+        BehaviourSignal.TargetState beh = behaviour != null ? behaviour.Get(s.Target) : null;
+        if (beh != null)
+            text += string.Format(c, "\nB {0:F2}  r{1:F2} h{2:F2} w{3:F2} x{4:F2}",
+                beh.B, beh.Ray, beh.Hand, beh.Walk, beh.History);
+        AttentionEstimator.TargetState fused = estimator != null ? estimator.Get(s.Target) : null;
+        if (fused != null)
+        {
+            text += string.Format(c, "\nA {0:F2} (raw {1:F2})", fused.A, fused.RawA);
+            if (chosen && estimator.EstimatedIntent.HasIntent)
+                text += "  intent: " + estimator.EstimatedIntent.Action;
+        }
         o.Readout.text = text;
-        o.Readout.GetComponent<HeadPoseText>().colour = isHead ? new Color(0.05f, 0.35f, 0.12f) : readoutColour;
+        o.Readout.GetComponent<HeadPoseText>().colour = chosen ? new Color(0.05f, 0.35f, 0.12f) : readoutColour;
         o.Readout.GetComponent<HeadPoseText>().Apply();
     }
 

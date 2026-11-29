@@ -14,7 +14,7 @@ It estimates the likely attended object; it does not measure eye gaze.
 - **Plan, milestones, experiments and the shared logging schema:** [`PLAN.md`](PLAN.md)
 - **Current state and change log:** [`CURRENT_STATE.md`](CURRENT_STATE.md)
 - **ML approach** (learned gaze predictor, same inputs and log format): [Honours-VR-Experiments-ML_Approach](https://github.com/LalithMadhav-CODING/Honours-VR-Experiments-ML_Approach)
-- **In Unity:** when the project opens, the Inspector shows the **project guide** (`Assets/Readme.asset`: how the scenes run, tasks for each milestone, where data goes) and the Hierarchy lists the test scenes (`HeadPoseTest` loaded, `HS_AngularGrid` / `HS_Spacing` / `HS_Saliency` unloaded — load one at a time).
+- **In Unity:** when the project opens, the Inspector shows the **project guide** (`Assets/Readme.asset`: how the scenes run, tasks for each milestone, where data goes) and the Hierarchy lists the test scenes (`HeadPoseTest` loaded, `HS_AngularGrid` / `HS_Spacing` / `HS_Saliency` / `AttentionRoom` unloaded — load one at a time).
 
 | Device | Role |
 | --- | --- |
@@ -29,7 +29,7 @@ It estimates the likely attended object; it does not measure eye gaze.
 | 1b | Per-frame CSV logger (shared schema) | Code done — optional, off by default; see `CURRENT_STATE.md` |
 | 2 | Head signal `H` — attention cone, angular velocity, dwell | Done — verified on the Quest 2 (2026-11-28; results in `CURRENT_STATE.md`); eye-height / HeadPoseTest fixes from that run not re-run on the headset |
 | 3 | Saliency `S`: size, contrast (two methods), motion, game importance | Code done; all 73 automated tests pass (3 need a GPU) — **not yet run on the headset** |
-| 4 | Behaviour `B`, fusion, smoothing, hysteresis | — |
+| 4 | Behaviour `B`, fusion `A`, smoothing, hysteresis, cooldown; `AttentionRoom` and its three tasks | Code done; all automated tests pass — **not yet run on the headset** |
 | 5 | Validation against Quest Pro gaze | — |
 | 6 | EEG motor-imagery integration | — |
 
@@ -209,6 +209,7 @@ SessionLogs/<participant>/<participant>_<session>_<yyyyMMdd-HHmmss>/
 | Milestone 1b — logger | `frames.csv` with 48 base columns: IDs, head position / quaternion / forward / angular velocity, both controllers, `est_target`, `est_conf`, `gaze_*` (Quest Pro only, blank on Quest 2), `instructed_target`, `event`; plus `session.json`. | `Assets/Scripts/SessionLogger.cs`, `SessionLogColumns.cs`, `Assets/Editor/SessionLog*.cs`, `Tools/check_session_log.py` |
 | Milestone 2 — head signal `H` | Same files, plus `est_head_speed`, `est_head_target`, `est_head_target_dwell` and `est_H_/est_theta_/est_dwell_<target>`; `est_target` = head target. The task fills `trial_id`, `instructed_target` and its events. | `Assets/Scripts/Attention/`, `Assets/Scenes/HS_*.unity`, `Assets/Tests/`, `Tools/run_unity_tests.sh` |
 | Milestone 3 — saliency `S` | In scenes with a *Saliency Signal* (`HS_Saliency`): `est_S_top`, `est_S_contrast_method`, and per target `est_S_`, `est_S_visible_`, `est_S_size_`, `est_S_contrast_`, `est_S_motion_`, `est_S_importance_`; events `saliency_config:…`, `motion_onset:<id>`, `appear:<id>`, `importance:<id>=…`, `contrast_method:…`. | `Assets/Scripts/Attention/Saliency*.cs`, `RenderedContrastCamera.cs`, `Assets/Settings/TargetImportance.asset`, `Assets/Scenes/HS_Saliency.unity` |
+| Milestone 4 — behaviour `B`, fusion `A` | In `AttentionRoom`: behaviour and fusion columns (Module 4 below); `est_target` = attended object. Events for selection changes, intents, interactions, room state and task selection. | `Assets/Scripts/Attention/Behaviour*.cs`, `Attention{Estimator,Selector}.cs`, `HandInteraction.cs`, `RoomGameState.cs`, `TaskSelector.cs`, `Assets/Scenes/AttentionRoom.unity` |
 
 Check a recording with `python3 Tools/check_session_log.py "D:\Unity\SessionLogs"` (newest recording), or browse
 them in **Tools ▸ Head Pose ▸ Session Logs**.
@@ -276,3 +277,84 @@ With the debug view on (G / Y), readouts show a second line: `S 0.42  z0.30 c0.5
 3. Switch *Contrast Method* to **Rendered**, press Play again: `c` of `CT_LOW` rises a little (its shading now
    counts), `CT_HIGH` stays high. Record with each method (A / L) and compare `est_S_contrast_*`.
 4. The HUD and debug readouts never flicker (they are hidden only while the contrast image renders).
+
+---
+
+## Module 4 — Behaviour `B` and fusion / Milestone 4
+
+What the player does with their body, fused with `H` and `S` into one score per object, and a stable choice of
+the attended object. Attention and intent are kept separate.
+
+```
+ray       controller pointing ray: 1 − θ_eff / 10°                       (pointer pose on Quest Touch, else grip)
+hand      max(proximity, closing × gate)                                  nearer-scoring hand
+            proximity = 1 − d / 0.45 m    d = hand to the object's bounds
+            closing   = 1 − exp(−v / 0.3 m/s)    v = rate d shrinks (smoothed 0.1 s)
+            gate      = 1 − d / 1.2 m    reaching for something far counts less
+walk      horizontal head velocity within 30° of the object × speed factor (0 below 0.25 m/s, 1 from 0.8 m/s)
+history   1 − Π(1 − w·exp(−age / 4 s)) over recent interactions; w used 1.0, selected 0.8, attempted 0.6
+B         = (0.15·ray + 0.45·hand + 0.10·walk + 0.30·history) / Σw
+
+A         = (0.6·H + 0.2·S + 0.2·B) / Σw     over the terms in use (Terms: H / H+S / H+S+B = E1 / E2 / E3)
+```
+
+**Selection** (`AttentionSelector`): each `A` is smoothed (EMA, 0.15 s). With no target, the best object must stay
+≥ 0.25 for 0.15 s. A challenger must beat the current target by 0.10 for 0.15 s, and not within 0.30 s of the
+last change. The current target is released after 0.30 s below 0.25. Every value is on *Attention Estimator*.
+
+**Outputs:** `EstimatedAttentionTarget` (also written as `est_target` / `est_conf`, replacing the head-only
+estimate) and `EstimatedIntent`. Until EEG (Milestone 6) intent comes from interaction evidence only: **interact**
+within 1 s of a use / attempt on the attended object, **reach** while the hand cue on it is ≥ 0.6. Looking alone
+is never an intent.
+
+**Interactions** (`HandInteraction`): grip with a hand within 0.12 m of an object = *used*; grip while pointing at an
+out-of-reach object = *attempted*. Game code can report its own with `BehaviourSignal.ReportInteraction(target, kind)`.
+
+### Scene `AttentionRoom`
+
+Five objects on pedestals in an arc within arm's reach (0.6 m away, about 30° below eye level), azimuth −40° to +40°
+in 20° steps: **DOOR** (a cabinet, category *door*), **KEY** (small, *key*), **NEUTRAL**, **BRIGHT** (emissive),
+**MOVING** (±5 cm sideways, 3 s moving / 3 s still). **FIX**, a small blue ball 2.5 m ahead and 15° down, is the rest
+point. Using the KEY takes it (it spins; the door's importance rises to 1.0). Using the DOOR then opens it; without
+the key it rattles (*locked*). Rebuild with **Tools ▸ Head Pose ▸ Build Milestone 4 Room**.
+
+Three instructed tasks share the status board, all scored against the attended object (the head-only accuracy is
+reported next to it). Choose with **X** / **N**, run with **B** / **T**:
+
+| Task | Instruction | Tests |
+| --- | --- | --- |
+| `look_and_reach` | Look at the cued object and reach for it (5 s per cue) | Behaviour cues help (E3) |
+| `look_no_act` | Look only; hands still (4 s) | Attention ≠ intent: `intent_rate` should be ≈ 0 |
+| `eyes_only` | Head stays on FIX; move only the eyes (4 s) | The known blind spot: expected to score poorly |
+
+### Keys (AttentionRoom)
+
+| Key | Action |
+| --- | --- |
+| Grip (either hand) | Use the object the hand touches; point + grip on an out-of-reach object = attempt |
+| **N** (or **X**) | Next task (while none is running) |
+| **F** | Use the attended object (no hands needed: editor / simulator) |
+
+With the debug view (G / Y) readouts add `B 0.44  r0.00 h0.98 w0.00 x0.00` (ray, hand, walk, history) and
+`A 0.71 (raw 0.72)`. The attended object is green and marked `(attention)` with its intent.
+
+### Logged columns
+
+`est_B_top`, `est_B_walk_speed`, per target `est_B_`, `est_B_ray_`, `est_B_hand_`, `est_B_walk_`, `est_B_history_`;
+`est_attention_target`, `est_attention_conf`, `est_attention_dwell`, `est_A_top` (best smoothed A), `est_A_candidate`,
+`est_intent_target`, `est_intent_action`, `est_intent_conf`, per target `est_A_` (smoothed) and `est_Araw_`.
+Events: `behaviour_config:…` and `fusion_config:…` at recording start, `attention_select:<id>`,
+`attention_switch:<from>><to>`, `attention_release:<id>`, `intent:<action>:<id>` / `intent:none`,
+`interaction:<used|attempted|selected>:<id>:<source>`, `key_taken` / `key_returned`, `door_open` / `door_close` /
+`door_locked`, `task_selected:<task>`, and `task_end:accuracy=…;head_accuracy=…;intent_rate=…`.
+
+### Things to check in the headset
+
+1. Look at each object: it turns green within about 0.2 s, and small head jitter between neighbours does not
+   flicker the choice.
+2. Reach towards an object without touching: `h` rises before your hand arrives; touching gives `h` ≈ 1 and intent
+   *reach*. With your head between two objects, reaching for one makes it the attended object.
+3. Grip on the DOOR (locked rattle), the KEY (spins), then the DOOR (opens). `x` jumps and fades over a few seconds.
+4. Check the pointing ray: aim a controller at an object a metre or more away and watch `r` (if it lights up only
+   when aiming below the object, the device has no pointer pose and the grip pose is used).
+5. Run all three tasks once (each records itself) and check `intent_rate` of `look_no_act` is near 0.
