@@ -6,11 +6,12 @@ then add a dated entry to the top of the change log.
 
 ---
 
-## Snapshot (as of 2026-11-29, branch `milestone-4-behaviour-fusion`)
+## Snapshot (as of 2026-12-31, branch `milestone-4-behaviour-fusion`)
 
-**Active milestone:** 4 — behaviour `B` + fusion: done in code (2026-11-29), all automated tests pass, **not yet
-run on the headset** (commit `15918b9`, pushed). Milestone 3 is done in code and pushed (`milestone-3-saliency-motion`, not
-yet merged into `main`); its headset check is still pending.
+**Active milestone:** 4 — behaviour `B` + fusion: done in code (2026-11-29), all automated tests pass, but
+**not headset-verified**: the `AttentionRoom` section was not run on the headset (2026-12-31). M1–M3 were
+recorded as manually checked on 2026-12-31 (no session log). Commit `15918b9` is pushed. Milestone 3 is done
+in code and pushed (`milestone-3-saliency-motion`, not yet merged into `main`).
 
 **Branches and folders** (separate clones under `D:\Unity`):
 
@@ -22,11 +23,11 @@ yet merged into `main`); its headset check is still pending.
 
 | # | Milestone | State |
 | --- | --- | --- |
-| 1 | Head-pose acquisition, head-locked HUD, test room | Done; exercised in the Milestone 2 headset run (2026-11-28: tracking, controls, recordings worked). README checklist not formally ticked. |
+| 1 | Head-pose acquisition, head-locked HUD, test room | Done; exercised in the Milestone 2 headset run (2026-11-28: tracking, controls, recordings worked) and re-checked on 2026-12-31 (manual; no log). README acceptance checklist still unticked. |
 | 1b | Per-frame CSV logger (shared schema, `PLAN.md` §4) | Done; verified in the editor, by play-mode tests and in the headset run (71.8 Hz, complete rows) |
-| 2 | Head signal `H` | Done and run on the Quest 2 (2026-11-28). Fixes from that run (eye height, HeadPoseTest rig) not re-run on the headset. |
-| 3 | Saliency `S` (size, contrast ×2 methods, motion, importance) | Code done; 73 automated tests pass (3 rendered-contrast tests need a GPU). **Not yet run on the headset.** |
-| 4 | Behaviour `B`, fusion `A`, `AttentionRoom` + three tasks | Code done; 108 automated tests pass with a GPU (98 edit + 10 play; 1 skipped: the no-GPU fallback). **Not yet run on the headset.** |
+| 2 | Head signal `H` | Done and run on the Quest 2 (2026-11-28). Fixes from that run (eye height, HeadPoseTest rig) re-checked on the headset 2026-12-31 (manual; no log). |
+| 3 | Saliency `S` (size, contrast ×2 methods, motion, importance) | Code done; 73 automated tests pass (3 rendered-contrast tests need a GPU). **Verified on the headset 2026-12-31** (manual checks; no session log taken). |
+| 4 | Behaviour `B`, fusion `A`, `AttentionRoom` + three tasks | Code done; 108 automated tests pass with a GPU (98 edit + 10 play; 1 skipped: the no-GPU fallback). **Not done on the headset** — the `AttentionRoom` section was not run (2026-12-31); no session log. |
 | 5 | Quest Pro validation | Not started |
 | 6 | EEG integration | Not started |
 
@@ -38,14 +39,11 @@ yet merged into `main`); its headset check is still pending.
 - `HeadPoseTest` scene: XR Origin → Camera Offset → Main Camera with Tracked Pose Driver,
   fixed box, five direction targets, tasks board, head-locked HUD.
 
-**Not verified on the headset (to do next time it is connected)** — all in one sitting: `HEADSET_SESSION.md`
-- Milestone 4: `AttentionRoom` checks (README Module 4): selection stability, hand approach, grip use / attempt on
-  real controllers, whether Quest Touch exposes a pointer pose (ray cue), the three tasks, frame rate with all signals.
-- Milestone 3: `HS_Saliency` checks (README Module 3), one recording with each contrast method, frame rate
-  with *Rendered* on.
-- Simulator auto-add: with the Quest on Link the Console should say "Headset active" and no simulator is added;
-  also the Link app running with the Quest unplugged.
-- Milestone 2 follow-up fixes: eye-height calibration, `HeadPoseTest` rig height.
+**No session log exists for any milestone** — the only headset recordings are the 2026-11-28 M1/M2 logs
+(`HeadPoseTest`, `HS_AngularGrid`, `HS_Spacing`). M1–M3 were recorded as manually checked on 2026-12-31 without
+a log; **M4 `AttentionRoom` was not run**. Result values, frame rates and dropped-frame counts were therefore
+not captured for M1–M3, and M4 has no observations at all. If a log is required for the thesis, re-run and
+record the sessions; `HEADSET_SESSION.md` has the checklist and the issue log.
 
 **Known issues / to do**
 - XR Interaction Simulator has no XR tracking origin, so the camera height is the authored Camera Offset
@@ -66,6 +64,15 @@ Input System 1.20 (active input handling: Input System only).
 ## Change log
 
 Newest first. One entry per change set; reference the commit when there is one.
+
+### 2026-12-31 — Headset verification (M1–M3; M4 not done; no log)
+
+- M1–M3 checked manually on the headset (`HEADSET_SESSION.md`, sections 1–3 ticked); **M4 `AttentionRoom` was
+  not done** — section 4 remains unticked and is marked "Not done".
+- **No session log was taken** — no CSV/JSON recording — so result values, frame rates and dropped-frame
+  counts were not captured. `HEADSET_SESSION.md` records this, leaves result cells blank and marks section 5
+  as not done. The only headset logs remain the 2026-11-28 M1/M2 recordings.
+- `CURRENT_STATE.md` snapshot and status rows updated; M4 is reverted to "not done on the headset".
 
 ### 2026-11-29 — Headset session checklist
 - New `HEADSET_SESSION.md`: one ~70 min Quest 2 session covering everything not yet checked on the headset
@@ -185,7 +192,7 @@ frame numbers. Head-only (E1) results, single participant P00:
 - H of the head target vs head speed: ≈ 0.9 below 10 °/s, 0.6 at 60–120 °/s, 0.3–0.46 above 120 °/s.
 - FAR never selected; PEEK selected when looked at; BEHIND selected in 9 frames (0.1 %) because of eye height.
 
-Problems found and fixed (not re-run on the headset):
+Problems found and fixed (not re-run on the headset at the time; re-checked 2026-12-31):
 - Eye height was 1.08–1.22 m in the HS scenes (scenes assume 1.6 m), so targets sat ~9° high and BEHIND showed
   under NEAR. New `Scripts/EyeHeightCalibration.cs` (added by `HeadPoseBootstrap`): once a headset is tracked
   (after 0.5 s), and again at each task start, moves the XR Origin so the eyes are at 1.6 m. Logs

@@ -13,7 +13,8 @@ It estimates the likely attended object; it does not measure eye gaze.
 
 - **Plan, milestones, experiments and the shared logging schema:** [`PLAN.md`](PLAN.md)
 - **Current state and change log:** [`CURRENT_STATE.md`](CURRENT_STATE.md)
-- **Next headset session (Milestones 1–4 checks):** [`HEADSET_SESSION.md`](HEADSET_SESSION.md)
+- **Headset checks (Milestones 1–3):** completed 2026-12-31 manually; no session log was taken. M4
+  `AttentionRoom` is not done. Record: [`HEADSET_SESSION.md`](HEADSET_SESSION.md)
 - **ML approach** (learned gaze predictor, same inputs and log format): [Honours-VR-Experiments-ML_Approach](https://github.com/LalithMadhav-CODING/Honours-VR-Experiments-ML_Approach)
 - **In Unity:** when the project opens, the Inspector shows the **project guide** (`Assets/Readme.asset`: how the scenes run, tasks for each milestone, where data goes) and the Hierarchy lists the test scenes (`HeadPoseTest` loaded, `HS_AngularGrid` / `HS_Spacing` / `HS_Saliency` / `AttentionRoom` unloaded — load one at a time).
 
@@ -26,11 +27,11 @@ It estimates the likely attended object; it does not measure eye gaze.
 
 | # | Milestone | Status |
 | --- | --- | --- |
-| 1 | Head-pose acquisition, head-locked HUD, test room | Code done — on-headset checklist below to be ticked |
+| 1 | Head-pose acquisition, head-locked HUD, test room | Code done; headset check completed 2026-12-31 (manual, no log); README acceptance checklist still unticked |
 | 1b | Per-frame CSV logger (shared schema) | Code done — optional, off by default; see `CURRENT_STATE.md` |
-| 2 | Head signal `H` — attention cone, angular velocity, dwell | Done — verified on the Quest 2 (2026-11-28; results in `CURRENT_STATE.md`); eye-height / HeadPoseTest fixes from that run not re-run on the headset |
-| 3 | Saliency `S`: size, contrast (two methods), motion, game importance | Code done; all 73 automated tests pass (3 need a GPU) — **not yet run on the headset** |
-| 4 | Behaviour `B`, fusion `A`, smoothing, hysteresis, cooldown; `AttentionRoom` and its three tasks | Code done; all automated tests pass — **not yet run on the headset** |
+| 2 | Head signal `H` — attention cone, angular velocity, dwell | Done — verified on the Quest 2 (2026-11-28; results in `CURRENT_STATE.md`); eye-height / HeadPoseTest fixes re-checked 2026-12-31 (manual, no log) |
+| 3 | Saliency `S`: size, contrast (two methods), motion, game importance | Code done; all 73 automated tests pass (3 need a GPU) — **verified on the headset 2026-12-31** (manual, no log) |
+| 4 | Behaviour `B`, fusion `A`, smoothing, hysteresis, cooldown; `AttentionRoom` and its three tasks | Code done; all automated tests pass — **not done on the headset** (2026-12-31); no log |
 | 5 | Validation against Quest Pro gaze | — |
 | 6 | EEG motor-imagery integration | — |
 
